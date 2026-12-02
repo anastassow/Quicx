@@ -20,6 +20,5 @@ Each claim in the README, the website and the report comes from a script in this
 | every stats sample matches apool's page lists (912 of 912) | `demo/pool/pool_model.py` | `demo/pool/runs/*.json` |
 | a daemon per part: 236 of 236 commands done, 0.1 ms before and during a flood of the daemon next to it | `demo/pool/isolation_test.py` | `demo/pool/runs/isolation.json` |
 | robots in MuJoCo against RabbitMQ (13 of 13 patches, 0 of 15 rusty parts shipped, 3 of 3 panels beyond radio range) and the burst of 200,000 tasks | `demo/mujoco/run_all.py --compare`, tables by `demo/mujoco/results.py` | `demo/mujoco/runs/*/summary.json` |
-| the film *Memory pool, tested* | `demo/pool/film` (HyperFrames), data from `build_data.py` | the runs above |
 
 The machines: an Apple M4 Pro (12 cores, macOS 26.5) and an Intel Core i3-2100 from 2011 (2 cores, 4 threads, Ubuntu 24.04). [`report/README.md`](report/README.md) explains how to rebuild the whole report, and [`report/FINDINGS.md`](report/FINDINGS.md) lists what the runs found.
