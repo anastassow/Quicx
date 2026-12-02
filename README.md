@@ -37,10 +37,11 @@ Website: [quicx.dev](https://quicx.dev). Documentation: [quicx.dev/docs](https:/
 | The most valuable work survives overload | 100 % of valuable tasks done under overload, against 31.6 % for a queue that refuses new tasks; a valuable task waits 4.1 ms instead of 3.5 s |
 | It finds what matters on a robot | three robots in MuJoCo, the same frames to Quicx and RabbitMQ: 13 of 13 sick plant patches found (RabbitMQ 9), 0 of 15 rusty parts shipped (RabbitMQ 14), all 3 hot panels seen out of radio range found (RabbitMQ 0) |
 | Memory is a hard limit | the queue never takes more than its budget; a full queue answers `ERROR 0x01` and keeps running |
+| Memory goes back when the work is done | a page holds memory only while it holds tasks: after a burst of 200,000 tasks Quicx was at 2.2 MB the moment its queue was empty; RabbitMQ was at 243 MB and took 30 s more to get to 130 MB |
 | Capacity is known in advance | the formula below gave exactly the measured count in every test (46,593 tasks of 100 B in 8 MiB) |
 | The pages do what the design says | 8 tests on the real daemon check its pages through `quicx status`, and all 912 stats samples match a replay of apool's page lists |
 | Two daemons on two cores do 1.92 times the work of one | 35,000 tasks/s against 18,200 for one daemon, each daemon pinned to its own core (Intel i3-2100, Linux) |
-| Each part of a device gets its own resources | a daemon per part, each with its own memory budget, core and port: while the camera's daemon was flooded and full, commands to the daemon next to it waited 0.1 ms, as before the flood; filling one of ten daemons left the other nine untouched |
+| Each part of a device gets its own resources | a daemon per part, each with its own memory budget, core and port: while the camera's daemon was flooded and full, commands to the daemon next to it took 0.13 ms (median), no longer than before, and its memory did not move; filling one of ten daemons left the other nine untouched |
 | Bigger tasks when needed | `make MAX_PAYLOAD=8192` builds a daemon for 8 KiB tasks; 1,002 tasks of 8,000 B fit in 8 MiB, exactly what the formula gives |
 | Small and fast | 36 KB on Linux arm64 (a Raspberry Pi), no dependencies; 81,900 tasks/s and a 49 µs median on an Apple M4 Pro |
 
@@ -151,9 +152,20 @@ Quicx with `admission = value` ran three times on each machine, once next to eac
 
 It has a price, and the runs show it: the frames Quicx keeps wait longer. On the rover, the queues that refuse when full got more sick frames checked within a second of the camera (22-26 % against 17-18 %), and on the drone the other queues found their 7 hot panels sooner (median 0.26-0.33 s against 1.8-1.9 s). Where only fresh data matters, `admission = oldest` makes Quicx a leaky queue instead: the oldest waiting task makes room, still only with proven room, and level 15 is never dropped.
 
-A fourth run sends 200,000 tasks to each at once, Quicx with a 64 MB budget and RabbitMQ with no limit, and drains both with 4 workers. Quicx's whole process went from 1.1 MB to 22.6 MB and was back at 2.2 MB 5 s after its queue was empty (with `warm_pages = 64`); RabbitMQ went from 120 MB to 268 MB and stayed at 222 MB.
-
 The queues are real, and so is every message between them and their clients over TCP, every eviction and every counter. So are the robots (MuJoCo Menagerie's Panda and X2), their physics, and the frames, which MuJoCo renders and the detectors check pixel by pixel. Modelled: the model's run time (125 ms a frame, like a small network on an edge device), the rover's driving, the belt, the thermal camera (a temperature per object plus noise) and the radio (in range or not). [How to run them](demo/mujoco/README.md), [raw results](demo/mujoco/runs).
+
+### Memory: held while tasks wait, given back when they are done
+
+The idea is to size a budget to the work you expect, with the [capacity formula](#plan-capacity-before-you-deploy), so that in normal running nothing is refused. Quicx does not hold that budget in memory. It maps the address space once, and a page takes physical memory only while it holds tasks. When a page empties, it joins the warm pages, which stay backed for the next burst (`warm_pages`, an eighth of the pages by default); beyond those, an empty page goes back to the OS at once (`madvise`). So a generous budget costs only what is in use. If the estimate was short and the budget fills, the value levels settle it: the least valuable waiting work makes room, and the memory stays where it is.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/memory-dark.png">
+  <img src="docs/assets/memory-light.png" alt="Two charts of memory over time. A burst of 200,000 tasks: Quicx rises to 22.6 MB and falls page by page as its queue drains, to 2.2 MB the moment it is empty; RabbitMQ peaks at 268 MB and takes about 30 seconds to come down to 130 MB. Two daemons of 512 KiB: the camera daemon grows by 448 KB as its 28 pages fill, stays flat while it evicts 1,466 frames, and gives 24 pages back within 0.1 s of being drained, keeping 4 warm pages; the commands daemon stays at 1,056 KB." width="100%">
+</picture>
+
+- On the robots the budget was too small on purpose: 80 KB, 146 frames, the same limit RabbitMQ had. The rover's Quicx was full most of the run. It accepted 1,937 frames, evicted 888 of them for more valuable ones and refused 1,452 that no less valuable waiting frame could make room for, and its whole process stayed at 1.0 MB. RabbitMQ's process used 120 MB for the same 146 frames.
+- A burst of 200,000 tasks, into a 64 MB budget with 64 warm pages (1 MB) and into RabbitMQ with no limit, drained by 4 workers each. Quicx's process went from 1.1 MB to 22.6 MB, fell page by page as the queue drained, and was at 2.2 MB the moment it was empty: its idle footprint and the warm pages. RabbitMQ went from 120 MB to 268 MB, was at 243 MB when its queue was empty, 222 MB 5 s later, and came down to 130 MB over the next 30 s.
+- Two daemons of 512 KiB on one machine, from the [isolation test](#isolation-a-daemon-per-part-a-core-per-daemon). The camera's daemon started at 1,024 KB and grew by one 16 KiB page at a time as its pages filled, 448 KB for all 28. Full, it evicted 1,466 frames and grew no more. When a worker drained it, 24 of the 28 pages went back to the OS within 0.1 s, and it settled at 1,104 KB with its 4 warm pages. The commands' daemon next to it stayed at 1,056 KB from start to end: one daemon's flood takes nothing from another.
 
 ## Plan capacity before you deploy
 
@@ -196,10 +208,7 @@ On Linux, pin each daemon to its own core with `taskset -c N`. On an Intel i3-21
 
 Two daemons do 1.92 times the work of one. The core has to be theirs: with nothing pinned and the test's clients on the same cores, the second daemon adds 29 %. On an Apple M4 Pro, where the test's clients run on the same cores, the total stays at the machine's limit but splits evenly: six daemons got 10,000 tasks/s each, within 5 % of one another. With ten daemons of 8 MiB on one machine, filling one to its limit left the other nine accepting tasks as before; an idle daemon takes about 1.4 MiB. [Scripts](docs/report/scripts/several), [Linux results](docs/report/results/several/linux-i3.md), [Mac results](docs/report/results/several/summary.md).
 
-What isolation means for a device, measured with two daemons of 512 KiB on the M4 Pro ([`demo/pool/isolation_test.py`](demo/pool/isolation_test.py)). The camera's daemon has no worker and gets 6,000 frames at 1,500 a second, far more than its 4,088 places: it fills its 28 pages and evicts 1,466 of its least valuable frames. The commands' daemon gets a level-15 command every 25 ms and has a worker that does each at once. All 236 commands were done and none was refused, and a command took as long from submit to done during the flood as before it: 0.1 ms, median (0.21 ms at the 99th percentile during the flood).
-
-<img src="docs/assets/rack-isolation.jpg" alt="Two daemons of 512 KiB side by side: the camera daemon full at 28 of 28 pages with 1,466 frames evicted, the commands daemon with 204 of 204 commands done and a median wait of 0.1 ms before and during the flood" width="100%">
-<sub>The two daemons drawn in MuJoCo from their own stats, near the end of the run.</sub>
+What isolation means for a device, measured with two daemons of 512 KiB on the M4 Pro ([`demo/pool/isolation_test.py`](demo/pool/isolation_test.py)). The camera's daemon gets 6,000 frames at 1,500 a second, far more than its 4,088 places, with no worker until the flood is over: it fills its 28 pages and evicts 1,466 of its least valuable frames, and then a worker drains it. The commands' daemon gets a level-15 command every 25 ms the whole time and has a worker that does each at once. All 315 commands were done and none was refused, and a command took no longer from submit to done during the flood than before it: 0.13 ms median during the flood, 0.18 ms before it (0.26 ms at the 99th percentile during the flood). The commands' daemon used the same memory from start to end, 1,056 KB, while the camera's daemon grew by 448 KB and gave 384 KB back ([the chart above](#memory-held-while-tasks-wait-given-back-when-they-are-done)).
 
 The default port keeps `/tmp/quicx.sock` and `/tmp/quicx.pid`; any other port uses `/tmp/quicx-<port>.sock` and `/tmp/quicx-<port>.pid`.
 
