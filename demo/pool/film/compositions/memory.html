@@ -1,0 +1,97 @@
+<template>
+  <style>
+    @font-face { font-family: "QuicxDisplay"; src: url("assets/fonts/Archivo-Display.ttf"); font-weight: 860; }
+    @font-face { font-family: "QuicxLabel"; src: url("assets/fonts/Archivo-Label.ttf"); font-weight: 620; }
+    @font-face { font-family: "QuicxBody"; src: url("assets/fonts/Archivo-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Medium.ttf"); font-weight: 560; }
+    #root { position: absolute; inset: 0; background: #0a171d; overflow: hidden; }
+    #mm-frame { position: absolute; left: 60px; top: 236px; width: 1920px; height: 1080px; transform: scale(0.6); transform-origin: 0 0; }
+    #mm-frame video { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+    #mm-chart-head { position: absolute; left: 1290px; top: 236px; font-size: 30px; }
+    #mm-chart-head .mono { font-size: 28px; color: #a1b0b9; display: block; margin-top: 4px; }
+    #mm-svg { position: absolute; left: 1290px; top: 340px; width: 540px; height: 400px; overflow: visible; }
+    #mm-svg text { font-family: "QuicxMono"; font-size: 28px; fill: #a1b0b9; }
+    #mm-svg .val { fill: #edf2f5; font-weight: 560; }
+    #mm-notes { position: absolute; left: 1290px; top: 790px; width: 560px; font-size: 34px; color: #edf2f5; }
+    #mm-notes div { margin-bottom: 18px; }
+  </style>
+  <div id="root" data-composition-id="memory" data-width="1920" data-height="1080">
+    <div id="mm-frame">
+      <!-- test 8: a burst fills every page, a worker drains them; 0.85x -->
+      <video id="mm-v" class="clip" data-start="0" data-duration="14" data-media-start="0" data-playback-rate="0.85"
+        data-track-index="0" muted playsinline src="assets/footage/memory_back.mp4"></video>
+    </div>
+    <div id="mm-title" class="display shot-title">After the burst, the memory goes back</div>
+    <div id="mm-chart-head" class="label">Memory the daemon uses<span class="mono">footprint, 20 samples a second</span></div>
+    <svg id="mm-svg" viewBox="0 0 540 400">
+      <g id="mm-grid"></g>
+      <clipPath id="mm-clip"><rect id="mm-cliprect" x="0" y="-20" width="0" height="440"></rect></clipPath>
+      <path id="mm-line" d="" fill="none" stroke="#ff5700" stroke-width="4" stroke-linejoin="round" clip-path="url(#mm-clip)"></path>
+      <circle id="mm-dot" r="7" fill="#ff5700"></circle>
+      <text id="mm-a" class="val" x="0" y="0">1,024 KB</text>
+      <text id="mm-b" class="val" x="0" y="0">1,472 KB</text>
+      <text id="mm-c" class="val" x="0" y="0">1,104 KB</text>
+    </svg>
+    <div id="mm-notes" class="body">
+      <div id="mm-n1">+448 KB at the peak: exactly 28 pages × 16 KiB.</div>
+      <div id="mm-n2">After: 24 empty pages went back to the OS. 4 stay warm.</div>
+    </div>
+    <div class="pin" id="mm-pw" data-dx="-70" data-dy="-150"><span class="pin-lead"><i class="pin-bar"></i></span><i class="pin-dot"></i>
+      <div class="pin-box">Kept warm: 4</div></div>
+    <div class="pin" id="mm-pc" data-dx="60" data-dy="170"><span class="pin-lead"><i class="pin-bar"></i></span><i class="pin-dot"></i>
+      <div class="pin-box">Dark: memory back with the OS</div></div>
+  </div>
+  <script>
+    (function () {
+      const U = window.QXU, F = "memory_back", RATE = 0.85, R = window.QX.runs.memory_back;
+      const S = R.mem;                                  // [test seconds, KB], the stats sampler's own readings
+      const W = 540, H = 400, T1 = S[S.length - 1][0], K0 = 980, K1 = 1520;
+      const x = (t) => (t / T1) * W, y = (kb) => H - ((kb - K0) / (K1 - K0)) * H;
+      const svgNS = "http://www.w3.org/2000/svg", grid = document.querySelector("#mm-grid");
+      [1000, 1250, 1500].forEach((kb) => {
+        const l = document.createElementNS(svgNS, "line");
+        l.setAttribute("x1", 0); l.setAttribute("x2", W); l.setAttribute("y1", y(kb)); l.setAttribute("y2", y(kb));
+        l.setAttribute("stroke", "rgba(190,222,236,0.16)"); l.setAttribute("stroke-width", 1);
+        grid.appendChild(l);
+        const tx = document.createElementNS(svgNS, "text");
+        tx.setAttribute("x", W); tx.setAttribute("y", y(kb) - 8); tx.setAttribute("text-anchor", "end");
+        tx.textContent = kb.toLocaleString("en-US");
+        grid.appendChild(tx);
+      });
+      document.querySelector("#mm-line").setAttribute("d", S.map((s, i) => (i ? "L" : "M") + x(s[0]).toFixed(1) + " " + y(s[1]).toFixed(1)).join(" "));
+      const firstAt = (kb) => S.find((s) => s[1] >= kb)[0];
+      const peakT = firstAt(R.memory.peak_kb), endT = S.find((s, i) => i > 60 && s[1] <= R.memory.after_kb)[0];
+      const place = (id, t, kb, dx, dy) => { const e = document.querySelector(id); e.setAttribute("x", x(t) + dx); e.setAttribute("y", y(kb) + dy); };
+      place("#mm-a", 0, R.memory.idle_kb, 8, 40);
+      place("#mm-b", peakT, R.memory.peak_kb, -205, 12);
+      place("#mm-c", endT, R.memory.after_kb, -170, 40);
+
+      const tl = gsap.timeline({ paused: true });
+      const testAt = (testT) => (testT + 0.6) / RATE;
+      U.wordsIn(tl, document.querySelector("#mm-title"), 0.15);
+      tl.fromTo(["#mm-chart-head", "#mm-grid", "#mm-dot"], { opacity: 0 }, { opacity: 1, duration: 0.3, stagger: 0.1 }, 0.5);
+      tl.fromTo("#mm-a", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 0.9);
+      tl.fromTo("#mm-b", { opacity: 0 }, { opacity: 1, duration: 0.2 }, testAt(peakT));
+      U.wordsIn(tl, document.querySelector("#mm-n1"), testAt(peakT) + 0.3, 0.05);
+      tl.fromTo("#mm-c", { opacity: 0 }, { opacity: 1, duration: 0.2 }, testAt(endT));
+      U.wordsIn(tl, document.querySelector("#mm-n2"), testAt(endT) + 0.2, 0.05);
+      const pw = document.querySelector("#mm-pw"), pc = document.querySelector("#mm-pc");
+      [pw, pc].forEach(U.buildPin);
+      U.pinIn(tl, pc, testAt(endT) + 0.5);
+      U.pinIn(tl, pw, testAt(endT) + 0.9);
+      const view = { x: 60, y: 236, s: 0.6 };
+      const clip = document.querySelector("#mm-cliprect"), dot = document.querySelector("#mm-dot");
+      U.drive(tl, 14, (t) => {
+        const tau = t * RATE, now = Math.max(0, Math.min(T1, tau - 0.6));
+        clip.setAttribute("width", x(now));
+        let i = 0;
+        while (i + 1 < S.length && S[i + 1][0] <= now) i++;
+        dot.setAttribute("cx", x(now)); dot.setAttribute("cy", y(S[i][1]));
+        U.place(pw, U.anchor(F, "page27", tau), view);
+        U.place(pc, U.anchor(F, "page0", tau), view);
+      });
+      window.__timelines["memory"] = tl;
+    })();
+  </script>
+</template>

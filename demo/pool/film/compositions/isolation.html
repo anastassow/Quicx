@@ -1,0 +1,79 @@
+<template>
+  <style>
+    @font-face { font-family: "QuicxDisplay"; src: url("assets/fonts/Archivo-Display.ttf"); font-weight: 860; }
+    @font-face { font-family: "QuicxLabel"; src: url("assets/fonts/Archivo-Label.ttf"); font-weight: 620; }
+    @font-face { font-family: "QuicxBody"; src: url("assets/fonts/Archivo-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Medium.ttf"); font-weight: 560; }
+    #root { position: absolute; inset: 0; background: #0a171d; overflow: hidden; }
+    .is-frame { position: absolute; top: 318px; width: 1920px; height: 1080px; transform: scale(0.5); transform-origin: 0 0; }
+    .is-frame video { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+    #is-fl { left: 0; }
+    #is-fr { left: 960px; }
+    #is-rule { position: absolute; left: 959px; top: 300px; width: 2px; height: 600px; background: rgba(190, 222, 236, 0.16); }
+    .is-name { position: absolute; top: 300px; font-size: 34px; }
+    .is-name .mono { font-size: 28px; color: #a1b0b9; margin-left: 12px; }
+    #is-nl { left: 120px; }
+    #is-nr { left: 1040px; }
+    .is-sub { position: absolute; left: 122px; top: 190px; width: 1700px; font-size: 40px; color: #edf2f5; }
+    .is-c { position: absolute; top: 880px; display: flex; gap: 64px; }
+    .is-c .label { font-size: 28px; color: #a1b0b9; }
+    .is-c .mono { font-size: 64px; line-height: 1.1; color: #edf2f5; font-weight: 560; }
+    .is-c .of { color: #7f909a; }
+    #is-cl { left: 120px; }
+    #is-cr { left: 1040px; }
+    #is-wait .mono { color: #ff5700; }
+  </style>
+  <div id="root" data-composition-id="isolation" data-width="1920" data-height="1080">
+    <!-- two daemons from isolation_test.py, each drawn by rack.py; 0.5x of 60 fps footage -->
+    <div id="is-fl" class="is-frame"><video id="is-vl" class="clip" data-start="0" data-duration="13" data-media-start="0" data-playback-rate="0.5"
+      data-track-index="0" muted playsinline src="assets/footage/isolation_camera.mp4"></video></div>
+    <div id="is-fr" class="is-frame"><video id="is-vr" class="clip" data-start="0" data-duration="13" data-media-start="0" data-playback-rate="0.5"
+      data-track-index="1" muted playsinline src="assets/footage/isolation_commands.mp4"></video></div>
+    <div id="is-rule"></div>
+    <div id="is-title" class="display shot-title">A daemon per part. Nothing shared.</div>
+    <div id="is-s1" class="body is-sub">One daemon for the camera, one for the commands.</div>
+    <div id="is-s2" class="body is-sub">6,000 camera frames arrive. A command every 25 ms keeps going.</div>
+    <div id="is-s3" class="body is-sub">The camera's budget is full. Commands never notice.</div>
+    <div id="is-nl" class="label is-name">Camera daemon<span class="mono">512 KiB</span></div>
+    <div id="is-nr" class="label is-name">Commands daemon<span class="mono">512 KiB</span></div>
+    <div id="is-cl" class="is-c">
+      <div><div class="label">Frames in</div><div class="mono" id="is-fin">0</div></div>
+      <div><div class="label">Pages in use</div><div class="mono"><span id="is-pg">0</span><span class="of"> / 28</span></div></div>
+      <div><div class="label">Evicted</div><div class="mono" id="is-ev">0</div></div>
+    </div>
+    <div id="is-cr" class="is-c">
+      <div id="is-cdb"><div class="label">Commands done</div><div class="mono"><span id="is-cd">0</span><span class="of"> / <span id="is-cs">0</span></span></div></div>
+      <div id="is-wait"><div class="label">Median wait, before · during</div><div class="mono" id="is-w"></div></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const U = window.QXU, I = window.QX.isolation, RATE = 0.5;
+      document.querySelector("#is-w").textContent = `${I.wait_ms_before} · ${I.wait_ms_during} ms`;
+      const at = (testT) => (testT + 0.6) / RATE;
+      const tl = gsap.timeline({ paused: true });
+      U.wordsIn(tl, document.querySelector("#is-title"), 0.15);
+      U.wordsIn(tl, document.querySelector("#is-s1"), 0.35, 0.05);
+      tl.fromTo(["#is-nl", "#is-nr", "#is-cl", "#is-cdb"], { opacity: 0 }, { opacity: 1, duration: 0.3, stagger: 0.08 }, 0.8);
+      U.wordsOut(tl, document.querySelector("#is-s1"), at(I.flood_at) - 0.4);
+      U.wordsIn(tl, document.querySelector("#is-s2"), at(I.flood_at) - 0.1, 0.05);
+      // the moment the camera daemon's 28 pages are all taken, from the footage
+      const full = window.QX.footage.isolation_camera.owned.findIndex((v) => v >= 28) / 30 / RATE;
+      U.wordsOut(tl, document.querySelector("#is-s2"), full - 0.3);
+      U.wordsIn(tl, document.querySelector("#is-s3"), full, 0.05);
+      tl.fromTo("#is-wait", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.25 }, full + 1.2);
+      const el = (s) => document.querySelector(s);
+      const fin = el("#is-fin"), pg = el("#is-pg"), ev = el("#is-ev"), cd = el("#is-cd"), cs = el("#is-cs");
+      U.drive(tl, 13, (t) => {
+        const tau = t * RATE;
+        fin.textContent = U.fmt(U.val("isolation_camera", "acc", tau) + U.val("isolation_camera", "ref", tau));
+        pg.textContent = U.val("isolation_camera", "owned", tau);
+        ev.textContent = U.fmt(U.val("isolation_camera", "evi", tau));
+        cd.textContent = U.fmt(U.val("isolation_commands", "done", tau));
+        cs.textContent = U.fmt(U.val("isolation_commands", "acc", tau));
+      });
+      window.__timelines["isolation"] = tl;
+    })();
+  </script>
+</template>

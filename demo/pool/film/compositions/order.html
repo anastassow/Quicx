@@ -1,0 +1,54 @@
+<template>
+  <style>
+    @font-face { font-family: "QuicxDisplay"; src: url("assets/fonts/Archivo-Display.ttf"); font-weight: 860; }
+    @font-face { font-family: "QuicxLabel"; src: url("assets/fonts/Archivo-Label.ttf"); font-weight: 620; }
+    @font-face { font-family: "QuicxBody"; src: url("assets/fonts/Archivo-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Medium.ttf"); font-weight: 560; }
+    #root { position: absolute; inset: 0; background: #0a171d; overflow: hidden; }
+    #or-s2 { color: #edf2f5; }
+  </style>
+  <div id="root" data-composition-id="order" data-width="1920" data-height="1080">
+    <!-- test 7: 120 tasks at six levels; a worker takes them one by one; 1.4x, then 0.64x -->
+    <video id="or-va" class="clip footage" data-start="0" data-duration="1" data-media-start="0" data-playback-rate="1.4"
+      data-track-index="0" muted playsinline src="assets/footage/order.mp4"></video>
+    <video id="or-vb" class="clip footage" data-start="1" data-hf-media-start-basis="local" data-duration="8.5" data-media-start="1.4" data-playback-rate="0.64"
+      data-track-index="0" muted playsinline src="assets/footage/order.mp4"></video>
+    <div id="or-title" class="display shot-title">Highest level first</div>
+    <div id="or-s1" class="body shot-sub">Within a level, the oldest first.</div>
+    <div id="or-s2" class="body shot-sub">First row: level 15. Last row: level 1.</div>
+
+    <div class="pin" id="or-p0" data-dx="80" data-dy="150"><span class="pin-lead"><i class="pin-bar"></i></span><i class="pin-dot"></i>
+      <div class="pin-box">120 tasks at six levels</div></div>
+    <div class="pin" id="or-pb" data-dx="-80" data-dy="-120"><span class="pin-lead"><i class="pin-bar"></i></span><i class="pin-dot"></i>
+      <div class="pin-box">The worker's board, in the order it took them</div></div>
+    <div id="or-strip" class="strip"><div id="or-term" class="term"></div></div>
+  </div>
+  <script>
+    (function () {
+      const U = window.QXU, F = "order";
+      const segs = [[0, 1, 0, 1.4], [1, 9.5, 1.4, 0.64]];
+      const at = (testT) => { const tau = testT + 0.6; return tau < 1.4 ? tau / 1.4 : 1 + (tau - 1.4) / 0.64; };
+      const tl = gsap.timeline({ paused: true });
+      const p0 = document.querySelector("#or-p0"), pb = document.querySelector("#or-pb");
+      [p0, pb].forEach(U.buildPin);
+      U.wordsIn(tl, document.querySelector("#or-title"), 0.15);
+      U.wordsIn(tl, document.querySelector("#or-s1"), 0.6);
+      U.pinIn(tl, p0, 0.4);
+      tl.to(p0, { opacity: 0, duration: 0.18, ease: "power2.in" }, at(0.86) + 0.9);
+      U.pinIn(tl, pb, at(0.86) + 1.2);
+      const done = at(3.7);                        // the runner printed the result 3.7 s into the test
+      U.wordsOut(tl, document.querySelector("#or-s1"), done - 1.2);
+      U.wordsIn(tl, document.querySelector("#or-s2"), done - 0.9);
+      const lines = U.fillTerm(document.querySelector("#or-term"), U.testLines("Highest level first, oldest first"));
+      tl.fromTo("#or-strip", { yPercent: 100 }, { yPercent: 0, duration: 0.5, ease: "expo.out" }, done);
+      U.linesIn(tl, lines, done + 0.12, 0.06);
+      U.drive(tl, 9.5, (t) => {
+        const tau = U.tau(segs, t);
+        U.place(p0, U.anchor(F, "page0", tau));
+        U.place(pb, U.anchor(F, "board", tau));
+      });
+      window.__timelines["order"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>The Quicx memory pool, tested</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <script src="assets/data.js"></script>
+    <script src="assets/qx.js"></script>
+    <style>
+      @font-face { font-family: "QuicxDisplay"; src: url("assets/fonts/Archivo-Display.ttf"); font-weight: 860; }
+      @font-face { font-family: "QuicxLabel"; src: url("assets/fonts/Archivo-Label.ttf"); font-weight: 620; }
+      @font-face { font-family: "QuicxBody"; src: url("assets/fonts/Archivo-Regular.ttf"); font-weight: 400; }
+      @font-face { font-family: "QuicxBody"; src: url("assets/fonts/Archivo-Medium.ttf"); font-weight: 560; }
+      @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+      @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Medium.ttf"); font-weight: 560; }
+      :root {
+        --ink: #0a171d;
+        --well: #061015;
+        --text: #edf2f5;
+        --body: #c3ced5;
+        --muted: #a1b0b9;
+        --dim: #7f909a;
+        --line: rgba(190, 222, 236, 0.16);
+        --orange: #ff5700;
+        --orange-bright: #ff7a33;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ink); }
+      #root { position: absolute; inset: 0; background: var(--ink); overflow: hidden; }
+
+      /* type: three Archivo voices and JetBrains Mono for numbers and terminal text */
+      .display { font-family: "QuicxDisplay"; font-weight: 860; color: var(--text); text-transform: uppercase;
+        letter-spacing: -0.01em; line-height: 0.94; }
+      .body { font-family: "QuicxBody"; font-weight: 400; color: var(--body); line-height: 1.25; }
+      .label { font-family: "QuicxLabel"; font-weight: 620; color: var(--text); line-height: 1.2; }
+      .mono { font-family: "QuicxMono"; font-weight: 400; font-variant-numeric: tabular-nums; }
+      .hot { color: var(--orange); }
+      .w { display: inline-block; }
+
+      /* a footage clip fills its box */
+      .footage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; object-fit: cover; }
+
+      /* a label pinned to a part of the rack */
+      .pin { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+      .pin-dot { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%;
+        background: var(--text); box-shadow: 0 0 0 3px rgba(10, 23, 29, 0.65); display: block; }
+      .pin-lead { position: absolute; left: 0; top: 0; height: 2px; transform-origin: 0 50%; }
+      .pin-bar { position: absolute; inset: 0; background: var(--text); transform-origin: 0 50%; }
+      .pin-box { position: absolute; padding: 10px 16px; background: rgba(6, 16, 21, 0.86); border-radius: 4px;
+        font-family: "QuicxLabel"; font-weight: 620; font-size: 34px; color: var(--text); white-space: nowrap; line-height: 1.25; }
+      .pin-box .mono { font-weight: 560; }
+
+      /* the terminal is its own world: the runner's real output */
+      .term { font-family: "QuicxMono"; font-size: 28px; line-height: 1.38; color: var(--body); white-space: pre; }
+      .term .ok { color: var(--orange); font-weight: 560; }
+      .term .dim { color: var(--dim); }
+      .term .cmd { color: var(--text); }
+
+      /* the runner's lines for a test, as a band of terminal across the bottom of a shot */
+      .strip { position: absolute; left: 0; right: 0; bottom: 0; background: #061015; padding: 26px 120px 34px;
+        border-top: 1px solid rgba(190, 222, 236, 0.16); }
+      .strip .term { font-size: 28px; }
+
+      /* titles on footage */
+      .shot-title { position: absolute; left: 120px; top: 96px; font-size: 84px; }
+      .shot-sub { position: absolute; left: 122px; top: 190px; font-size: 40px; color: var(--text); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="167" data-width="1920" data-height="1080">
+      <div id="hook" data-composition-id="hook" data-composition-src="compositions/hook.html" data-start="0" data-duration="7" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="machine" data-composition-id="machine" data-composition-src="compositions/machine.html" data-start="7" data-duration="13" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="run" data-composition-id="run" data-composition-src="compositions/run.html" data-start="20" data-duration="7.5" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="sizes" data-composition-id="sizes" data-composition-src="compositions/sizes.html" data-start="27.5" data-duration="8.5" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="capacity" data-composition-id="capacity" data-composition-src="compositions/capacity.html" data-start="36" data-duration="8" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="evict" data-composition-id="evict" data-composition-src="compositions/evict.html" data-start="44" data-duration="9.5" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="reshape" data-composition-id="reshape" data-composition-src="compositions/reshape.html" data-start="53.5" data-duration="13" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="order" data-composition-id="order" data-composition-src="compositions/order.html" data-start="66.5" data-duration="9.5" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="memory" data-composition-id="memory" data-composition-src="compositions/memory.html" data-start="76" data-duration="14" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="proof" data-composition-id="proof" data-composition-src="compositions/proof.html" data-start="90" data-duration="8.5" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="result" data-composition-id="result" data-composition-src="compositions/result.html" data-start="98.5" data-duration="7" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="field" data-composition-id="field" data-composition-src="compositions/field.html" data-start="105.5" data-duration="15.5" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="robots" data-composition-id="robots" data-composition-src="compositions/robots.html" data-start="121" data-duration="9" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="isolation" data-composition-id="isolation" data-composition-src="compositions/isolation.html" data-start="130" data-duration="13" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="cores" data-composition-id="cores" data-composition-src="compositions/cores.html" data-start="143" data-duration="8.5" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="rtos" data-composition-id="rtos" data-composition-src="compositions/rtos.html" data-start="151.5" data-duration="10" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="end" data-composition-id="end" data-composition-src="compositions/end.html" data-start="161.5" data-duration="5.5" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <!-- <sound:auto> generated by sound.py -->
+      <audio id="bed" class="clip" data-start="0" data-duration="167" data-track-index="10" data-volume="0.8" src="assets/audio/bed.wav"></audio>
+      <audio id="sfx-00-swell" class="clip" data-start="5.984" data-duration="1.6" data-track-index="11" data-volume="0.7" src="assets/audio/swell.wav"></audio>
+      <audio id="sfx-01-whoosh-a" class="clip" data-start="19.869" data-duration="0.575" data-track-index="11" data-volume="0.75" src="assets/audio/whoosh-a.wav"></audio>
+      <audio id="sfx-02-typing" class="clip" data-start="20.6" data-duration="1.45" data-track-index="11" data-volume="0.65" src="assets/audio/typing.wav"></audio>
+      <audio id="sfx-03-key" class="clip" data-start="22.205" data-duration="0.4" data-track-index="11" data-volume="0.7" src="assets/audio/key.wav"></audio>
+      <audio id="sfx-04-swell" class="clip" data-start="26.484" data-duration="1.6" data-track-index="11" data-volume="0.7" src="assets/audio/swell.wav"></audio>
+      <audio id="sfx-05-whoosh-b" class="clip" data-start="35.847" data-duration="0.653" data-track-index="11" data-volume="0.75" src="assets/audio/whoosh-b.wav"></audio>
+      <audio id="sfx-06-pop" class="clip" data-start="37.471" data-duration="0.72" data-track-index="11" data-volume="0.7" src="assets/audio/pop.wav"></audio>
+      <audio id="sfx-07-whoosh-a" class="clip" data-start="43.869" data-duration="0.575" data-track-index="11" data-volume="0.75" src="assets/audio/whoosh-a.wav"></audio>
+      <audio id="sfx-08-whoosh-b" class="clip" data-start="53.347" data-duration="0.653" data-track-index="11" data-volume="0.75" src="assets/audio/whoosh-b.wav"></audio>
+      <audio id="sfx-09-whoosh-a" class="clip" data-start="66.369" data-duration="0.575" data-track-index="11" data-volume="0.75" src="assets/audio/whoosh-a.wav"></audio>
+      <audio id="sfx-10-whoosh-b" class="clip" data-start="75.847" data-duration="0.653" data-track-index="11" data-volume="0.75" src="assets/audio/whoosh-b.wav"></audio>
+      <audio id="sfx-11-whoosh-a" class="clip" data-start="89.869" data-duration="0.575" data-track-index="11" data-volume="0.75" src="assets/audio/whoosh-a.wav"></audio>
+      <audio id="sfx-12-pop" class="clip" data-start="92.311" data-duration="0.72" data-track-index="11" data-volume="0.7" src="assets/audio/pop.wav"></audio>
+      <audio id="sfx-13-riser" class="clip" data-start="97.338" data-duration="3.345" data-track-index="11" data-volume="0.6" src="assets/audio/riser.wav"></audio>
+      <audio id="sfx-14-whoosh-b" class="clip" data-start="98.347" data-duration="0.653" data-track-index="12" data-volume="0.75" src="assets/audio/whoosh-b.wav"></audio>
+      <audio id="sfx-15-impact" class="clip" data-start="100.433" data-duration="2.116" data-track-index="12" data-volume="0.85" src="assets/audio/impact.wav"></audio>
+      <audio id="sfx-16-whoosh-a" class="clip" data-start="105.369" data-duration="0.575" data-track-index="11" data-volume="0.75" src="assets/audio/whoosh-a.wav"></audio>
+      <audio id="sfx-17-pop" class="clip" data-start="118.549" data-duration="0.72" data-track-index="11" data-volume="0.7" src="assets/audio/pop.wav"></audio>
+      <audio id="sfx-18-whoosh-b" class="clip" data-start="120.847" data-duration="0.653" data-track-index="11" data-volume="0.75" src="assets/audio/whoosh-b.wav"></audio>
+      <audio id="sfx-19-whoosh-a" class="clip" data-start="129.869" data-duration="0.575" data-track-index="11" data-volume="0.75" src="assets/audio/whoosh-a.wav"></audio>
+      <audio id="sfx-20-whoosh-b" class="clip" data-start="142.847" data-duration="0.653" data-track-index="11" data-volume="0.75" src="assets/audio/whoosh-b.wav"></audio>
+      <audio id="sfx-21-pop" class="clip" data-start="147.111" data-duration="0.72" data-track-index="11" data-volume="0.7" src="assets/audio/pop.wav"></audio>
+      <audio id="sfx-22-whoosh-a" class="clip" data-start="151.369" data-duration="0.575" data-track-index="11" data-volume="0.75" src="assets/audio/whoosh-a.wav"></audio>
+      <audio id="sfx-23-whoosh-b" class="clip" data-start="161.347" data-duration="0.653" data-track-index="11" data-volume="0.65" src="assets/audio/whoosh-b.wav"></audio>
+      <!-- </sound:auto> -->
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      window.__timelines["main"] = tl;
+      // <seams:auto> — generated by seam-stamp.mjs from ledger.json; do not hand-edit.
+      // Regenerate: node <motion-doctrine>/scripts/seam-stamp.mjs --ledger ledger.json --write index.html
+      gsap.set("#hook", { autoAlpha: 1, xPercent: 0, yPercent: 0, scale: 1, filter: "blur(0px)", transformOrigin: "50% 50%" });
+      gsap.set(["#run","#capacity","#evict","#reshape","#order","#memory","#proof","#result","#field","#robots","#isolation","#cores","#rtos"], { autoAlpha: 0, xPercent: 0, yPercent: 0, scale: 1, filter: "blur(0px)", transformOrigin: "50% 50%" });
+      gsap.set("#machine", { autoAlpha: 0, scale: 0.78, filter: "blur(18px)", xPercent: 0, yPercent: 0, transformOrigin: "50% 50%" });
+      gsap.set("#sizes", { autoAlpha: 0, scale: 0.78, filter: "blur(18px)", xPercent: 0, yPercent: 0, transformOrigin: "50% 50%" });
+      gsap.set("#end", { autoAlpha: 0, scale: 1.25, filter: "blur(18px)", xPercent: 0, yPercent: 0, transformOrigin: "50% 50%" });
+      
+      // SEAM — hook->machine : zoom-through: deeper into the rack (cut @7)
+      tl.to("#hook", { scale: 1.18, filter: "blur(18px)", duration: 0.21, ease: "power3.in" }, 6.79);
+      tl.to("#hook", { autoAlpha: 0, duration: 0.21, ease: "none" }, 6.79);
+      tl.set("#hook", { autoAlpha: 0 }, 7);
+      tl.fromTo("#machine", { autoAlpha: 0.15, scale: 0.78, filter: "blur(18px)" }, { autoAlpha: 1, scale: 1.0, filter: "blur(0px)", duration: 0.5, ease: "expo.out", immediateRender: false }, 7);
+      
+      // SEAM — machine->run : cut-the-curve LEFT (cut @20)
+      tl.to("#machine", { xPercent: -12, autoAlpha: 0, duration: 0.34, ease: "power3.in" }, 19.66);
+      tl.set("#machine", { autoAlpha: 0 }, 20);
+      tl.fromTo("#run", { xPercent: 10, autoAlpha: 0.35 }, { xPercent: 0, autoAlpha: 1, duration: 0.42, ease: "power4.out", immediateRender: false }, 20);
+      
+      // SEAM — run->sizes : zoom-through: from the terminal into the rack (cut @27.5)
+      tl.to("#run", { scale: 1.18, filter: "blur(18px)", duration: 0.21, ease: "power3.in" }, 27.29);
+      tl.to("#run", { autoAlpha: 0, duration: 0.21, ease: "none" }, 27.29);
+      tl.set("#run", { autoAlpha: 0 }, 27.5);
+      tl.fromTo("#sizes", { autoAlpha: 0.15, scale: 0.78, filter: "blur(18px)" }, { autoAlpha: 1, scale: 1.0, filter: "blur(0px)", duration: 0.5, ease: "expo.out", immediateRender: false }, 27.5);
+      
+      // SEAM — sizes->capacity : cut-the-curve LEFT (cut @36)
+      tl.to("#sizes", { xPercent: -12, autoAlpha: 0, duration: 0.34, ease: "power3.in" }, 35.66);
+      tl.set("#sizes", { autoAlpha: 0 }, 36);
+      tl.fromTo("#capacity", { xPercent: 10, autoAlpha: 0.35 }, { xPercent: 0, autoAlpha: 1, duration: 0.42, ease: "power4.out", immediateRender: false }, 36);
+      
+      // SEAM — capacity->evict : cut-the-curve LEFT (cut @44)
+      tl.to("#capacity", { xPercent: -12, autoAlpha: 0, duration: 0.34, ease: "power3.in" }, 43.66);
+      tl.set("#capacity", { autoAlpha: 0 }, 44);
+      tl.fromTo("#evict", { xPercent: 10, autoAlpha: 0.35 }, { xPercent: 0, autoAlpha: 1, duration: 0.42, ease: "power4.out", immediateRender: false }, 44);
+      
+      // SEAM — evict->reshape : cut-the-curve LEFT (cut @53.5)
+      tl.to("#evict", { xPercent: -12, autoAlpha: 0, duration: 0.34, ease: "power3.in" }, 53.16);
+      tl.set("#evict", { autoAlpha: 0 }, 53.5);
+      tl.fromTo("#reshape", { xPercent: 10, autoAlpha: 0.35 }, { xPercent: 0, autoAlpha: 1, duration: 0.42, ease: "power4.out", immediateRender: false }, 53.5);
+      
+      // SEAM — reshape->order : cut-the-curve LEFT (cut @66.5)
+      tl.to("#reshape", { xPercent: -12, autoAlpha: 0, duration: 0.34, ease: "power3.in" }, 66.16);
+      tl.set("#reshape", { autoAlpha: 0 }, 66.5);
+      tl.fromTo("#order", { xPercent: 10, autoAlpha: 0.35 }, { xPercent: 0, autoAlpha: 1, duration: 0.42, ease: "power4.out", immediateRender: false }, 66.5);
+      
+      // SEAM — order->memory : cut-the-curve LEFT (cut @76)
+      tl.to("#order", { xPercent: -12, autoAlpha: 0, duration: 0.34, ease: "power3.in" }, 75.66);
+      tl.set("#order", { autoAlpha: 0 }, 76);
+      tl.fromTo("#memory", { xPercent: 10, autoAlpha: 0.35 }, { xPercent: 0, autoAlpha: 1, duration: 0.42, ease: "power4.out", immediateRender: false }, 76);
+      
+      // SEAM — memory->proof : cut-the-curve LEFT (cut @90)
+      tl.to("#memory", { xPercent: -12, autoAlpha: 0, duration: 0.34, ease: "power3.in" }, 89.66);
+      tl.set("#memory", { autoAlpha: 0 }, 90);
+      tl.fromTo("#proof", { xPercent: 10, autoAlpha: 0.35 }, { xPercent: 0, autoAlpha: 1, duration: 0.42, ease: "power4.out", immediateRender: false }, 90);
+      
+      // SEAM — proof->result : cut-the-curve UP: the conclusion rises (cut @98.5)
+      tl.to("#proof", { yPercent: -12, autoAlpha: 0, duration: 0.34, ease: "power3.in" }, 98.16);
+      tl.set("#proof", { autoAlpha: 0 }, 98.5);
+      tl.fromTo("#result", { yPercent: 10, autoAlpha: 0.35 }, { yPercent: 0, autoAlpha: 1, duration: 0.42, ease: "power4.out", immediateRender: false }, 98.5);
+      
+      // SEAM — result->field : cut-the-curve LEFT (cut @105.5)
+      tl.to("#result", { xPercent: -12, autoAlpha: 0, duration: 0.34, ease: "power3.in" }, 105.16);
+      tl.set("#result", { autoAlpha: 0 }, 105.5);
+      tl.fromTo("#field", { xPercent: 10, autoAlpha: 0.35 }, { xPercent: 0, autoAlpha: 1, duration: 0.42, ease: "power4.out", immediateRender: false }, 105.5);
+      
+      // SEAM — field->robots : cut-the-curve LEFT (cut @121)
+      tl.to("#field", { xPercent: -12, autoAlpha: 0, duration: 0.34, ease: "power3.in" }, 120.66);
+      tl.set("#field", { autoAlpha: 0 }, 121);
+      tl.fromTo("#robots", { xPercent: 10, autoAlpha: 0.35 }, { xPercent: 0, autoAlpha: 1, duration: 0.42, ease: "power4.out", immediateRender: false }, 121);
+      
+      // SEAM — robots->isolation : cut-the-curve LEFT (cut @130)
+      tl.to("#robots", { xPercent: -12, autoAlpha: 0, duration: 0.34, ease: "power3.in" }, 129.66);
+      tl.set("#robots", { autoAlpha: 0 }, 130);
+      tl.fromTo("#isolation", { xPercent: 10, autoAlpha: 0.35 }, { xPercent: 0, autoAlpha: 1, duration: 0.42, ease: "power4.out", immediateRender: false }, 130);
+      
+      // SEAM — isolation->cores : cut-the-curve LEFT (cut @143)
+      tl.to("#isolation", { xPercent: -12, autoAlpha: 0, duration: 0.34, ease: "power3.in" }, 142.66);
+      tl.set("#isolation", { autoAlpha: 0 }, 143);
+      tl.fromTo("#cores", { xPercent: 10, autoAlpha: 0.35 }, { xPercent: 0, autoAlpha: 1, duration: 0.42, ease: "power4.out", immediateRender: false }, 143);
+      
+      // SEAM — cores->rtos : cut-the-curve LEFT (cut @151.5)
+      tl.to("#cores", { xPercent: -12, autoAlpha: 0, duration: 0.34, ease: "power3.in" }, 151.16);
+      tl.set("#cores", { autoAlpha: 0 }, 151.5);
+      tl.fromTo("#rtos", { xPercent: 10, autoAlpha: 0.35 }, { xPercent: 0, autoAlpha: 1, duration: 0.42, ease: "power4.out", immediateRender: false }, 151.5);
+      
+      // SEAM — rtos->end : inverse zoom-through: the mark arrives (cut @161.5)
+      tl.to("#rtos", { scale: 0.8, filter: "blur(18px)", duration: 0.21, ease: "power3.in" }, 161.29);
+      tl.to("#rtos", { autoAlpha: 0, duration: 0.21, ease: "none" }, 161.29);
+      tl.set("#rtos", { autoAlpha: 0 }, 161.5);
+      tl.fromTo("#end", { autoAlpha: 0.15, scale: 1.25, filter: "blur(18px)" }, { autoAlpha: 1, scale: 1.0, filter: "blur(0px)", duration: 0.5, ease: "expo.out", immediateRender: false }, 161.5);
+      
+      // </seams:auto>
+      tl.seek(0);
+    </script>
+  </body>
+</html>

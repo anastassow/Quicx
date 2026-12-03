@@ -1,0 +1,46 @@
+<template>
+  <style>
+    @font-face { font-family: "QuicxDisplay"; src: url("assets/fonts/Archivo-Display.ttf"); font-weight: 860; }
+    @font-face { font-family: "QuicxLabel"; src: url("assets/fonts/Archivo-Label.ttf"); font-weight: 620; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Medium.ttf"); font-weight: 560; }
+    #root { position: absolute; inset: 0; background: #0a171d; overflow: hidden; }
+  </style>
+  <div id="root" data-composition-id="sizes" data-width="1920" data-height="1080">
+    <!-- test 1: three payload sizes, each in pages of its own block size; 0.55x of 60 fps footage -->
+    <video id="sz-v" class="clip footage" data-start="0" data-duration="8.5" data-media-start="0" data-playback-rate="0.55"
+      data-track-index="0" muted playsinline src="assets/footage/size_classes.mp4"></video>
+    <div id="sz-title" class="display shot-title">Each size gets its own pages</div>
+
+    <div class="pin" id="sz-p0" data-dx="40" data-dy="170"><span class="pin-lead"><i class="pin-bar"></i></span><i class="pin-dot"></i>
+      <div class="pin-box">48 B tasks: 112 B blocks, 146 a page</div></div>
+    <div class="pin" id="sz-p3" data-dx="40" data-dy="290"><span class="pin-lead"><i class="pin-bar"></i></span><i class="pin-dot"></i>
+      <div class="pin-box">400 B tasks: 464 B blocks, 35 a page</div></div>
+    <div class="pin" id="sz-p5" data-dx="-40" data-dy="170"><span class="pin-lead"><i class="pin-bar"></i></span><i class="pin-dot"></i>
+      <div class="pin-box">900 B tasks: 976 B blocks, 16 a page</div></div>
+
+    <div id="sz-strip" class="strip"><div id="sz-term" class="term"></div></div>
+  </div>
+  <script>
+    (function () {
+      const U = window.QXU, F = "size_classes", RATE = 0.55;
+      const tl = gsap.timeline({ paused: true });
+      const pins = ["#sz-p0", "#sz-p3", "#sz-p5"].map((s) => document.querySelector(s));
+      const keys = ["page0", "page3", "page5"];
+      pins.forEach(U.buildPin);
+      U.wordsIn(tl, document.querySelector("#sz-title"), 0.2);
+      // each pin when its page has filled (from the footage: 0.4, 1.25 and 1.87 s into the test)
+      [1.85, 3.4, 4.5].forEach((at, i) => U.pinIn(tl, pins[i], at));
+      // the runner printed the test's lines when it finished: 2.09 s into the test
+      const lines = U.fillTerm(document.querySelector("#sz-term"), U.testLines("Each size gets its own pages"));
+      const done = (2.09 + 0.6) / RATE;
+      tl.fromTo("#sz-strip", { yPercent: 100 }, { yPercent: 0, duration: 0.5, ease: "expo.out" }, done);
+      U.linesIn(tl, lines, done + 0.12, 0.06);
+      U.drive(tl, 8.5, (t) => {
+        const tau = t * RATE;
+        keys.forEach((k, i) => U.place(pins[i], U.anchor(F, k, tau)));
+      });
+      window.__timelines["sizes"] = tl;
+    })();
+  </script>
+</template>

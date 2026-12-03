@@ -1,0 +1,64 @@
+<template>
+  <style>
+    @font-face { font-family: "QuicxDisplay"; src: url("assets/fonts/Archivo-Display.ttf"); font-weight: 860; }
+    @font-face { font-family: "QuicxLabel"; src: url("assets/fonts/Archivo-Label.ttf"); font-weight: 620; }
+    @font-face { font-family: "QuicxBody"; src: url("assets/fonts/Archivo-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Medium.ttf"); font-weight: 560; }
+    #root { position: absolute; inset: 0; background: #0a171d; overflow: hidden; }
+    .rb-half { position: absolute; top: 0; width: 960px; height: 1080px; overflow: hidden; }
+    #rb-left { left: 0; }
+    #rb-right { left: 960px; }
+    .rb-half video { position: absolute; top: 0; width: 1920px; height: 1080px; }
+    #rb-vl { left: -420px; top: 150px; }
+    #rb-vr { left: -330px; top: 170px; }
+    .rb-band { position: absolute; left: 0; width: 960px; background: #0a171d; }
+    .rb-top { top: 0; height: 262px; border-bottom: 1px solid rgba(190, 222, 236, 0.16); }
+    .rb-bot { bottom: 0; height: 224px; border-top: 1px solid rgba(190, 222, 236, 0.16); }
+    .rb-head { position: absolute; left: 80px; top: 70px; font-size: 72px; }
+    .rb-line { position: absolute; left: 82px; top: 150px; width: 800px; font-size: 36px; color: #edf2f5; }
+    .rb-label { position: absolute; left: 80px; top: 882px; font-size: 30px; color: #a1b0b9; }
+    .rb-n { position: absolute; left: 80px; top: 930px; display: flex; align-items: baseline; gap: 18px; }
+    .rb-n .who { font-family: "QuicxLabel"; font-weight: 620; font-size: 30px; color: #edf2f5; }
+    .rb-n .mono { font-size: 88px; line-height: 1; color: #edf2f5; font-weight: 560; }
+    .rb-n .q { color: #ff5700; margin-right: 40px; }
+    .rb-n .of { font-family: "QuicxLabel"; font-size: 30px; color: #7f909a; }
+    #rb-rule { position: absolute; left: 959px; top: 0; width: 2px; height: 1080px; background: #0a171d; }
+  </style>
+  <div id="root" data-composition-id="robots" data-width="1920" data-height="1080">
+    <div id="rb-left" class="rb-half">
+      <video id="rb-vl" class="clip" data-start="0" data-duration="9" data-media-start="93" data-playback-rate="1"
+        data-track-index="0" muted playsinline src="assets/footage/line-film-close.mp4"></video>
+      <div class="rb-band rb-top"></div><div class="rb-band rb-bot"></div>
+      <div id="rb-lh" class="display rb-head">Factory line</div>
+      <div id="rb-ll" class="body rb-line">Two robot arms, the same parts. A rusty part must be found before it passes.</div>
+      <div id="rb-lb" class="label rb-label">Rusty parts shipped</div>
+      <div id="rb-ln" class="rb-n"><span class="who">Quicx</span><span class="mono q" id="rb-lq"></span><span class="who">RabbitMQ</span><span class="mono" id="rb-lr"></span><span class="of" id="rb-lo"></span></div>
+    </div>
+    <div id="rb-right" class="rb-half">
+      <video id="rb-vr" class="clip" data-start="0" data-duration="9" data-media-start="33" data-playback-rate="1"
+        data-track-index="1" muted playsinline src="assets/footage/drone-film-close.mp4"></video>
+      <div class="rb-band rb-top"></div><div class="rb-band rb-bot"></div>
+      <div id="rb-rh" class="display rb-head">Solar farm drone</div>
+      <div id="rb-rl" class="body rb-line">Out of radio range, its photos must wait on board.</div>
+      <div id="rb-rb" class="label rb-label">Hot panels found out of range</div>
+      <div id="rb-rn" class="rb-n"><span class="who">Quicx</span><span class="mono q" id="rb-rq"></span><span class="who">RabbitMQ</span><span class="mono" id="rb-rr"></span><span class="of" id="rb-ro"></span></div>
+    </div>
+    <div id="rb-rule"></div>
+  </div>
+  <script>
+    (function () {
+      const U = window.QXU, F = window.QX.field;
+      const set = (id, v) => (document.querySelector(id).textContent = v);
+      set("#rb-lq", F.line.shipped_q); set("#rb-lr", F.line.shipped_r); set("#rb-lo", "of " + F.line.defective);
+      set("#rb-rq", F.drone.found_q); set("#rb-rr", F.drone.found_r); set("#rb-ro", "of " + F.drone.out_of_range);
+      const tl = gsap.timeline({ paused: true });
+      U.wordsIn(tl, document.querySelector("#rb-lh"), 0.15);
+      U.wordsIn(tl, document.querySelector("#rb-rh"), 0.45);
+      U.wordsIn(tl, document.querySelector("#rb-ll"), 0.9, 0.05);
+      U.wordsIn(tl, document.querySelector("#rb-rl"), 1.6, 0.05);
+      tl.fromTo(["#rb-lb", "#rb-ln"], { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.25, stagger: 0.1 }, 2.6);
+      tl.fromTo(["#rb-rb", "#rb-rn"], { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.25, stagger: 0.1 }, 3.3);
+      window.__timelines["robots"] = tl;
+    })();
+  </script>
+</template>

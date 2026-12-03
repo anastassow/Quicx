@@ -1,0 +1,39 @@
+<template>
+  <style>
+    @font-face { font-family: "QuicxDisplay"; src: url("assets/fonts/Archivo-Display.ttf"); font-weight: 860; }
+    @font-face { font-family: "QuicxBody"; src: url("assets/fonts/Archivo-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Medium.ttf"); font-weight: 560; }
+    #root { position: absolute; inset: 0; background: #061015; overflow: hidden; }
+    #rn-title { position: absolute; left: 120px; top: 150px; font-size: 112px; }
+    #rn-sub { position: absolute; left: 124px; top: 284px; font-size: 46px; }
+    #rn-term { position: absolute; left: 120px; top: 520px; font-size: 30px; }
+    .rn-cur { display: inline-block; width: 0.6em; height: 1.1em; background: #c3ced5; vertical-align: -0.2em; }
+  </style>
+  <div id="root" data-composition-id="run" data-width="1920" data-height="1080">
+    <div id="rn-title" class="display">Eight tests. A real daemon each.</div>
+    <div id="rn-sub" class="body">Every number you'll see comes from its stats.</div>
+    <div id="rn-term" class="term"><div class="cmd"><span class="dim">$ </span><span id="rn-typed"></span><span id="rn-cursor" class="rn-cur"></span></div><div id="rn-head"></div><div>&nbsp;</div><div id="rn-wait"><span id="rn-cursor2" class="rn-cur"></span></div></div>
+  </div>
+  <script>
+    (function () {
+      const U = window.QXU, T = window.QX.terminal;
+      const tl = gsap.timeline({ paused: true });
+      const cmd = T[0][1].replace(/^\$ /, "");
+      document.querySelector("#rn-head").textContent = T[1][1];
+      const typed = document.querySelector("#rn-typed");
+      // typing: 0.6 s to 2.0 s, one character every 0.028 s; Enter at 2.25 s
+      const t0 = 0.6, per = 0.028, enter = 2.25;
+      tl.fromTo("#rn-head", { opacity: 0 }, { opacity: 1, duration: 0.01 }, enter + 0.12);
+      tl.fromTo("#rn-wait", { opacity: 0 }, { opacity: 1, duration: 0.01 }, enter + 0.34);
+      tl.fromTo("#rn-cursor", { opacity: 1 }, { opacity: 0, duration: 0.01 }, enter);
+      U.wordsIn(tl, document.querySelector("#rn-title"), 3.0, 0.08);
+      U.wordsIn(tl, document.querySelector("#rn-sub"), 4.1, 0.05);
+      U.drive(tl, 7.5, (t) => {
+        const n = Math.max(0, Math.min(cmd.length, Math.floor((t - t0) / per)));
+        typed.textContent = cmd.slice(0, n);
+      });
+      window.__timelines["run"] = tl;
+    })();
+  </script>
+</template>

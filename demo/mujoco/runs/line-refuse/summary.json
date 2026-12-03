@@ -1,0 +1,204 @@
+{
+ "act": "line",
+ "against": "refuse",
+ "overflow": "drop-head",
+ "seed": 7,
+ "frames": 10500,
+ "flag_frames": 177,
+ "capacity": 146,
+ "pool": "80K",
+ "model_ms": 125,
+ "cam_hz": 30,
+ "frames_late": 1,
+ "parts": 76,
+ "defective_at_arm": 15,
+ "rust_share": 0.2,
+ "sides": [
+  {
+   "title": "Quicx",
+   "rule": "admission = value  \u00b7  80 KB budget",
+   "analysed": 884,
+   "analysed_flag": 177,
+   "dropped": 939,
+   "dropped_flag": 0,
+   "refused": 8529,
+   "refused_flag": 0,
+   "accepted": 1970,
+   "flag_pct": 100.0,
+   "mem_mb": 1.03,
+   "evicted": 929,
+   "stats": {
+    "idle": 0,
+    "busy": 1,
+    "queued": 146,
+    "submitted": 1958,
+    "completed": 882,
+    "failed": 0,
+    "pool": 32640,
+    "usable": 16384,
+    "used": 16384,
+    "evicted": 929,
+    "mem_kb": 1056
+   },
+   "shipped_bad": 0,
+   "binned_bad": 15,
+   "binned_good": 0,
+   "shipped_good": 56,
+   "found": 15,
+   "median": 0.23830270767211914,
+   "late": 0,
+   "busy": 0,
+   "missed_push": 0,
+   "series": [],
+   "latency": [
+    1.455,
+    0.246,
+    0.238,
+    0.548,
+    0.238,
+    0.226,
+    0.149,
+    0.193,
+    0.16,
+    0.194,
+    0.287,
+    1.474,
+    1.519,
+    0.234,
+    0.154
+   ],
+   "why_shipped": []
+  },
+  {
+   "title": "Plain queue",
+   "rule": "admission = refuse  \u00b7  80 KB budget",
+   "analysed": 884,
+   "analysed_flag": 33,
+   "dropped": 0,
+   "dropped_flag": 0,
+   "refused": 9469,
+   "refused_flag": 144,
+   "accepted": 1031,
+   "flag_pct": 18.64406779661017,
+   "mem_mb": 1.03,
+   "evicted": 0,
+   "stats": {
+    "idle": 0,
+    "busy": 1,
+    "queued": 146,
+    "submitted": 1030,
+    "completed": 883,
+    "failed": 0,
+    "pool": 32640,
+    "usable": 16384,
+    "used": 16384,
+    "evicted": 0,
+    "mem_kb": 1056
+   },
+   "shipped_bad": 7,
+   "binned_bad": 8,
+   "binned_good": 0,
+   "shipped_good": 56,
+   "found": 8,
+   "median": 0.2760535478591919,
+   "late": 0,
+   "busy": 0,
+   "missed_push": 0,
+   "series": [
+    [
+     34.79493284225464,
+     1
+    ],
+    [
+     36.29309797286987,
+     2
+    ],
+    [
+     56.877105712890625,
+     3
+    ],
+    [
+     63.72678279876709,
+     4
+    ],
+    [
+     73.30452299118042,
+     5
+    ],
+    [
+     96.10559892654419,
+     6
+    ],
+    [
+     102.96680974960327,
+     7
+    ]
+   ],
+   "latency": [
+    1.455,
+    0.254,
+    0.367,
+    0.196,
+    0.325,
+    0.298,
+    0.235,
+    0.22
+   ],
+   "why_shipped": [
+    {
+     "serial": 18,
+     "face": "far side",
+     "label": false,
+     "frames_showing": 12,
+     "analysed_scores": []
+    },
+    {
+     "serial": 19,
+     "face": "far side",
+     "label": false,
+     "frames_showing": 11,
+     "analysed_scores": []
+    },
+    {
+     "serial": 31,
+     "face": "near side",
+     "label": false,
+     "frames_showing": 12,
+     "analysed_scores": []
+    },
+    {
+     "serial": 35,
+     "face": "near side",
+     "label": false,
+     "frames_showing": 12,
+     "analysed_scores": []
+    },
+    {
+     "serial": 41,
+     "face": "far side",
+     "label": true,
+     "frames_showing": 12,
+     "analysed_scores": []
+    },
+    {
+     "serial": 57,
+     "face": "near side",
+     "label": true,
+     "frames_showing": 12,
+     "analysed_scores": []
+    },
+    {
+     "serial": 61,
+     "face": "near side",
+     "label": true,
+     "frames_showing": 12,
+     "analysed_scores": []
+    }
+   ]
+  }
+ ],
+ "frames_on_disk": 294,
+ "fps": 46.7,
+ "seconds": 120.04,
+ "machine": "macOS-26.5.1-arm64-arm-64bit-Mach-O"
+}

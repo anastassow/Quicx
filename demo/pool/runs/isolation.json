@@ -1,0 +1,44 @@
+{
+ "commands_sent": 315,
+ "commands_done": 315,
+ "commands_refused": 0,
+ "wait_ms_before": 0.18,
+ "wait_ms_during": 0.13,
+ "wait_ms_p99_during": 0.26,
+ "camera_frames": 6000,
+ "camera_pages_max": 28,
+ "camera_evicted": 1466,
+ "commands_pages_max": 0,
+ "flood_at": 1.0,
+ "flood_s": 4.0,
+ "wait_ms_drain": 0.04,
+ "drain_at": 6.0,
+ "drain_s": 0.12,
+ "camera_done": 4088,
+ "camera_left": 0,
+ "camera_mem_kb": {
+  "start": 1024,
+  "full": 1488,
+  "full_at": 6.0352,
+  "end": 1104
+ },
+ "commands_mem_kb": {
+  "start": 1056,
+  "min": 1056,
+  "max": 1056,
+  "end": 1056
+ },
+ "warm_pages": 4,
+ "page_kb": 16,
+ "ok": true,
+ "camera_samples": [
+  176,
+  176,
+  true
+ ],
+ "commands_samples": [
+  176,
+  176,
+  true
+ ]
+}

@@ -1,0 +1,61 @@
+<template>
+  <style>
+    @font-face { font-family: "QuicxDisplay"; src: url("assets/fonts/Archivo-Display.ttf"); font-weight: 860; }
+    @font-face { font-family: "QuicxLabel"; src: url("assets/fonts/Archivo-Label.ttf"); font-weight: 620; }
+    @font-face { font-family: "QuicxBody"; src: url("assets/fonts/Archivo-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Medium.ttf"); font-weight: 560; }
+    #root { position: absolute; inset: 0; background: #0a171d; overflow: hidden; }
+    #ev-s1, #ev-s2 { max-width: 1300px; }
+  </style>
+  <div id="root" data-composition-id="evict" data-width="1920" data-height="1080">
+    <!-- test 3: filling with level-2 tasks at 2.7x, then 300 level-9 tasks at 0.6x -->
+    <video id="ev-va" class="clip footage" data-start="0" data-duration="2" data-media-start="0.2" data-playback-rate="2.7"
+      data-track-index="0" muted playsinline src="assets/footage/value_eviction.mp4"></video>
+    <video id="ev-vb" class="clip footage" data-start="2" data-hf-media-start-basis="local" data-duration="7.5" data-media-start="5.6" data-playback-rate="0.6"
+      data-track-index="0" muted playsinline src="assets/footage/value_eviction.mp4"></video>
+    <div id="ev-title" class="display shot-title">Full: the least valuable task makes room</div>
+    <div id="ev-s1" class="body shot-sub">Every page fills with level-2 tasks.</div>
+    <div id="ev-s2" class="body shot-sub">300 level-9 tasks arrive. The 300 oldest level-2 tasks go.</div>
+
+    <div class="pin" id="ev-p2" data-dx="70" data-dy="150"><span class="pin-lead"><i class="pin-bar"></i></span><i class="pin-dot"></i>
+      <div class="pin-box">Level 2: dim, worth little</div></div>
+    <div class="pin" id="ev-p9" data-dx="70" data-dy="150"><span class="pin-lead"><i class="pin-bar"></i></span><i class="pin-dot"></i>
+      <div class="pin-box">Level 9: the same slots, bright</div></div>
+    <div class="pin" id="ev-pb" data-dx="90" data-dy="-90"><span class="pin-lead"><i class="pin-bar"></i></span><i class="pin-dot"></i>
+      <div class="pin-box">Evicted: <span id="ev-n">0</span></div></div>
+    <div id="ev-strip" class="strip"><div id="ev-term" class="term"></div></div>
+  </div>
+  <script>
+    (function () {
+      const U = window.QXU, F = "value_eviction";
+      const segs = [[0, 2, 0.2, 2.7], [2, 9.5, 5.6, 0.6]];
+      const at = (testT) => { const tau = testT + 0.6; return tau < 5.6 ? (tau - 0.2) / 2.7 : 2 + (tau - 5.6) / 0.6; };
+      const tl = gsap.timeline({ paused: true });
+      const pins = { p2: document.querySelector("#ev-p2"), p9: document.querySelector("#ev-p9"), pb: document.querySelector("#ev-pb") };
+      Object.values(pins).forEach(U.buildPin);
+      const evi0 = at(5.45);                       // the first eviction, 5.45 s into the test
+      U.wordsIn(tl, document.querySelector("#ev-title"), 0.15);
+      U.wordsIn(tl, document.querySelector("#ev-s1"), 0.5);
+      U.wordsOut(tl, document.querySelector("#ev-s1"), evi0 - 0.4);
+      U.wordsIn(tl, document.querySelector("#ev-s2"), evi0 - 0.1, 0.06);
+      U.pinIn(tl, pins.p2, 0.7);
+      tl.to(pins.p2, { opacity: 0, duration: 0.18, ease: "power2.in" }, evi0 + 0.6);
+      U.pinIn(tl, pins.pb, evi0);
+      U.pinIn(tl, pins.p9, evi0 + 0.9);
+      const lines = U.fillTerm(document.querySelector("#ev-term"), U.testLines("Full: the least valuable task makes room"));
+      const done = at(7.3);                        // the runner printed the result 7.3 s into the test
+      tl.fromTo("#ev-strip", { yPercent: 100 }, { yPercent: 0, duration: 0.5, ease: "expo.out" }, done);
+      U.linesIn(tl, lines, done + 0.12, 0.06);
+      const n = document.querySelector("#ev-n");
+      U.drive(tl, 9.5, (t) => {
+        const tau = U.tau(segs, t);
+        n.textContent = U.fmt(U.val(F, "evi", tau));
+        U.place(pins.p2, U.anchor(F, "page0", tau));
+        U.place(pins.p9, U.anchor(F, "page1", tau));
+        U.place(pins.pb, U.anchor(F, "evicted", tau));
+      });
+      window.__timelines["evict"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,57 @@
+<template>
+  <style>
+    @font-face { font-family: "QuicxLabel"; src: url("assets/fonts/Archivo-Label.ttf"); font-weight: 620; }
+    @font-face { font-family: "QuicxBody"; src: url("assets/fonts/Archivo-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+    #root { position: absolute; inset: 0; background: #0a171d; overflow: hidden; }
+    #mc-count { position: absolute; left: 120px; top: 104px; display: flex; gap: 72px; }
+    #mc-count .label { font-size: 30px; color: #a1b0b9; margin-bottom: 6px; }
+    #mc-count .mono { font-size: 76px; color: #edf2f5; line-height: 1; }
+    #mc-count .of { color: #7f909a; }
+    #mc-note { position: absolute; left: 120px; top: 934px; font-size: 40px; color: #edf2f5; }
+  </style>
+  <div id="root" data-composition-id="machine" data-width="1920" data-height="1080">
+    <!-- the capacity test simulated at 0.42 speed and drawn at 60 fps: real slow motion, not stretched frames -->
+    <video id="mc-v" class="clip footage" data-start="0" data-duration="13" data-media-start="0" data-playback-rate="1"
+      data-track-index="0" muted playsinline src="assets/footage/capacity-explain.mp4"></video>
+
+    <div id="mc-count">
+      <div id="mc-c1"><div class="label">Pages in use</div><div class="mono"><span id="mc-pages">0</span><span class="of"> / 28</span></div></div>
+      <div id="mc-c2"><div class="label">Tasks in the pool</div><div class="mono"><span id="mc-tasks">0</span></div></div>
+    </div>
+
+    <div class="pin" id="mc-pa" data-dx="-40" data-dy="-150"><span class="pin-lead"><i class="pin-bar"></i></span><i class="pin-dot"></i>
+      <div class="pin-box">Not used yet: memory still with the OS</div></div>
+    <div class="pin" id="mc-pb" data-dx="70" data-dy="150"><span class="pin-lead"><i class="pin-bar"></i></span><i class="pin-dot"></i>
+      <div class="pin-box">One 16 KiB page. A size takes it: it rises</div></div>
+    <div class="pin" id="mc-pc" data-dx="70" data-dy="150"><span class="pin-lead"><i class="pin-bar"></i></span><i class="pin-dot"></i>
+      <div class="pin-box">One cell is one task: 146 fit in a page</div></div>
+
+    <div id="mc-note" class="body">Every task sits where apool put it, replayed from the daemon's events.</div>
+  </div>
+  <script>
+    (function () {
+      const U = window.QXU, F = "capacity-explain";
+      const tl = gsap.timeline({ paused: true });
+      const pins = ["#mc-pa", "#mc-pb", "#mc-pc"].map((s) => document.querySelector(s));
+      pins.forEach(U.buildPin);
+      const where = [["page27", 0.4, 3.6], ["page0", 3.9, 7.4], ["page0", 7.7, 99]];
+      const els = { pages: document.querySelector("#mc-pages"), tasks: document.querySelector("#mc-tasks") };
+
+      tl.fromTo("#mc-count", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.3, ease: "expo.out" }, 0.25);
+      where.forEach(([key, at, out], i) => {
+        U.pinIn(tl, pins[i], at);
+        if (out < 99) tl.to(pins[i], { opacity: 0, duration: 0.18, ease: "power2.in" }, out);
+      });
+      U.wordsIn(tl, document.querySelector("#mc-note"), 8.6, 0.06);
+
+      U.drive(tl, 13, (t) => {
+        const tau = t;            // the clip plays at 1x from 0
+        els.pages.textContent = U.val(F, "owned", tau);
+        els.tasks.textContent = U.fmt(U.val(F, "live", tau));
+        where.forEach(([key], i) => U.place(pins[i], U.anchor(F, key, tau)));
+      });
+      window.__timelines["machine"] = tl;
+    })();
+  </script>
+</template>

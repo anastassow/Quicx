@@ -1,0 +1,188 @@
+{
+ "fps": 30,
+ "wipe": 18,
+ "main": [
+  {
+   "id": "open",
+   "s": 4.5
+  },
+  {
+   "id": "title",
+   "s": 4.5
+  },
+  {
+   "id": "problem",
+   "s": 9.5
+  },
+  {
+   "id": "rules",
+   "s": 11
+  },
+  {
+   "id": "rover",
+   "s": 13,
+   "parts": [
+    [
+     "film",
+     6,
+     "rover-film"
+    ],
+    [
+     "result",
+     7
+    ]
+   ]
+  },
+  {
+   "id": "line",
+   "s": 15,
+   "parts": [
+    [
+     "film",
+     4,
+     "line-wide"
+    ],
+    [
+     "film",
+     4.5,
+     "line-close"
+    ],
+    [
+     "result",
+     6.5
+    ]
+   ]
+  },
+  {
+   "id": "drone",
+   "s": 15,
+   "parts": [
+    [
+     "film",
+     4,
+     "drone-wide"
+    ],
+    [
+     "film",
+     4.5,
+     "drone-close"
+    ],
+    [
+     "result",
+     6.5
+    ]
+   ]
+  },
+  {
+   "id": "pool",
+   "s": 13
+  },
+  {
+   "id": "pages",
+   "s": 9
+  },
+  {
+   "id": "memory",
+   "s": 9
+  },
+  {
+   "id": "inside",
+   "s": 9
+  },
+  {
+   "id": "summary",
+   "s": 8
+  },
+  {
+   "id": "close",
+   "s": 5.5
+  }
+ ],
+ "wipes_after": [
+  "title",
+  "problem",
+  "rules",
+  "rover",
+  "line",
+  "drone",
+  "pages",
+  "memory",
+  "inside",
+  "summary"
+ ],
+ "rules_events": {
+  "first": 34,
+  "gap_first": 48,
+  "rest": 120,
+  "gap": 12,
+  "n": 16
+ },
+ "inside": [
+  [
+   "line-contacts",
+   3,
+   5.0
+  ],
+  [
+   "drone-thrust",
+   3,
+   2.0
+  ],
+  [
+   "thermal-pipeline",
+   3,
+   1.6
+  ]
+ ],
+ "mujoco": [
+  {
+   "id": "intro",
+   "s": 7
+  },
+  {
+   "id": "panda",
+   "s": 8,
+   "clip": "panda-joints",
+   "at": 0
+  },
+  {
+   "id": "x2",
+   "s": 8,
+   "clip": "x2-anatomy",
+   "at": 0
+  },
+  {
+   "id": "contacts",
+   "s": 11,
+   "clip": "line-contacts",
+   "at": 2
+  },
+  {
+   "id": "thrust",
+   "s": 10,
+   "clip": "drone-thrust",
+   "at": 1
+  },
+  {
+   "id": "thermal",
+   "s": 12,
+   "clip": "thermal-pipeline",
+   "at": 0
+  },
+  {
+   "id": "replay",
+   "s": 9
+  },
+  {
+   "id": "outro",
+   "s": 7
+  }
+ ],
+ "full": {
+  "rover": 120,
+  "line": 120,
+  "drone": 120,
+  "burst": 110,
+  "switch": 20
+ }
+}
