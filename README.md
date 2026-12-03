@@ -16,6 +16,7 @@ Website: [quicx.dev](https://quicx.dev). Documentation: [quicx.dev/docs](https:/
 - [What it gives you](#what-it-gives-you)
 - [Install and run](#install-and-run)
 - [When the budget is full: keep the most valuable work](#when-the-budget-is-full-keep-the-most-valuable-work)
+- [Robots in MuJoCo: Quicx against RabbitMQ](#robots-in-mujoco-quicx-against-rabbitmq)
 - [Plan capacity before you deploy](#plan-capacity-before-you-deploy)
 - [Isolation: a daemon per part, a core per daemon](#isolation-a-daemon-per-part-a-core-per-daemon)
 - [RTOS-style guarantees on a normal OS](#rtos-style-guarantees-on-a-normal-os)
@@ -25,7 +26,7 @@ Website: [quicx.dev](https://quicx.dev). Documentation: [quicx.dev/docs](https:/
 - [Research: learning what a task is worth](#research-learning-what-a-task-is-worth)
 - [Using it from code](#using-it-from-code)
 - [Configuration](#configuration)
-- [What Quicx does not do](#what-quicx-does-not-do)
+- [When not to use Quicx](#when-not-to-use-quicx)
 - [Building and tests](#building-and-tests)
 - [Repository layout](#repository-layout)
 
@@ -34,9 +35,13 @@ Website: [quicx.dev](https://quicx.dev). Documentation: [quicx.dev/docs](https:/
 | | Measured |
 |---|---|
 | The most valuable work survives overload | 100 % of valuable tasks done under overload, against 31.6 % for a queue that refuses new tasks; a valuable task waits 4.1 ms instead of 3.5 s |
+| It finds what matters on a robot | three robots in MuJoCo, the same frames to Quicx and RabbitMQ: 13 of 13 sick plant patches found (RabbitMQ 9), 0 of 15 rusty parts shipped (RabbitMQ 14), all 3 hot panels seen out of radio range found (RabbitMQ 0) |
 | Memory is a hard limit | the queue never takes more than its budget; a full queue answers `ERROR 0x01` and keeps running |
+| Memory goes back when the work is done | a page holds memory only while it holds tasks: after a burst of 200,000 tasks Quicx was at 2.2 MB the moment its queue was empty; RabbitMQ was at 243 MB and took 30 s more to get to 130 MB |
 | Capacity is known in advance | the formula below gave exactly the measured count in every test (46,593 tasks of 100 B in 8 MiB) |
-| Daemons isolate the parts of a device and scale by core | 2 daemons on 2 cores: 35,000 tasks/s against 18,200 for one; filling one of ten daemons left the other nine untouched |
+| The pages do what the design says | 8 tests on the real daemon check its pages through `quicx status`, and all 912 stats samples match a replay of apool's page lists |
+| Two daemons on two cores do 1.92 times the work of one | 35,000 tasks/s against 18,200 for one daemon, each daemon pinned to its own core (Intel i3-2100, Linux) |
+| Each part of a device gets its own resources | a daemon per part, each with its own memory budget, core and port: while the camera's daemon was flooded and full, commands to the daemon next to it took 0.13 ms (median), no longer than before, and its memory did not move; filling one of ten daemons left the other nine untouched |
 | Bigger tasks when needed | `make MAX_PAYLOAD=8192` builds a daemon for 8 KiB tasks; 1,002 tasks of 8,000 B fit in 8 MiB, exactly what the formula gives |
 | Small and fast | 36 KB on Linux arm64 (a Raspberry Pi), no dependencies; 81,900 tasks/s and a 49 µs median on an Apple M4 Pro |
 
@@ -122,6 +127,53 @@ I checked the queues and brokers that are used most and the systems in the liter
 
 Keeping the more important data is an old idea: switches push lower-priority cells out of a full buffer, Aurora sheds the least useful tuples, and web caches evict by value per byte (GreedyDual-Size [[13]](#ref-13)). There, every item has one size or only bytes are counted, so freeing always makes room. In a queue of tasks of different sizes it does not, and Quicx asks its allocator before it evicts.
 
+## Robots in MuJoCo: Quicx against RabbitMQ
+
+<img src="docs/assets/mujoco-robots.jpg" alt="The three simulated machines: a field rover among plants, a Franka Emika Panda arm over a conveyor belt, and a Skydio X2 drone over rows of solar panels" width="100%">
+
+The benchmark above counts tasks. To see what keeping the valuable work means for a machine, I built three in MuJoCo, a physics simulator. Each has cameras that make frames faster than its model can check them:
+
+- A field rover looks for sick plants. Two cameras take 30 frames a second and the model checks 8. Nobody labels a frame: the producer learns from the worker's scores which camera sees disease and sets the levels from that.
+- On an inspection line, two Franka Emika Panda arms push rusty parts into a reject bin. Three cameras send 90 frames a second into a model that checks 8. A cheap check at the cameras sets each frame's level, and a part the model has not judged by the time it reaches the arm goes into the shipping crate.
+- A Skydio X2 drone looks for hot solar panels. The model runs on the ground and takes work over the radio, so beyond the radio's range every frame has to wait on the drone.
+
+Every frame goes to Quicx and to RabbitMQ 4.4.1 at the same time, with the same level and the same limit of 146 frames, and one worker per queue runs the same detector on the rendered pixels. Only the queue differs. RabbitMQ ran as a priority queue with its default overflow, `drop-head`, and again with `reject-publish`; Quicx also ran with `admission = refuse`. Each pair ran once for 120 s on an Apple M4 Pro:
+
+| | Quicx, `admission = value` | RabbitMQ, drop-head | RabbitMQ, reject-publish | Quicx, `admission = refuse` |
+|---|---:|---:|---:|---:|
+| rover: sick plant patches found | **13 of 13** | 9 of 13 | 12 of 13 | 13 of 13 |
+| rover: median time to find one | **0.65-0.70 s** | 4.38 s | 0.92 s | 0.97 s |
+| line: rusty parts shipped | **0 of 15** | 14 of 15 | 6 of 15 | 7 of 15 |
+| drone: hot panels found | **11 of 11** | 7 of 11 | 7 of 11 | 7 of 11 |
+| drone: found, of those seen beyond radio range | **3 of 3** | 0 of 3 | 0 of 3 | 0 of 3 |
+| memory of the whole process | 1.0 MB | 120-121 MB | 119-121 MB | 1.0 MB |
+
+Quicx with `admission = value` ran three times on each machine, once next to each of the other queues, and found everything every time; its column gives the range of the three runs. RabbitMQ's default is the worst case here: in a priority queue the head is the most valuable message waiting ([RabbitMQ docs](https://www.rabbitmq.com/docs/priority)), so drop-head throws away exactly the frames that matter. `reject-publish` and `refuse` keep whatever arrives while there is room, whatever it is worth. Only evicting by value found every patch, every rusty part and every hot panel.
+
+It has a price, and the runs show it: the frames Quicx keeps wait longer. On the rover, the queues that refuse when full got more sick frames checked within a second of the camera (22-26 % against 17-18 %), and on the drone the other queues found their 7 hot panels sooner (median 0.26-0.33 s against 1.8-1.9 s). Where only fresh data matters, `admission = oldest` makes Quicx a leaky queue instead: the oldest waiting task makes room, still only with proven room, and level 15 is never dropped.
+
+The queues are real, and so is every message between them and their clients over TCP, every eviction and every counter. So are the robots (MuJoCo Menagerie's Panda and X2), their physics, and the frames, which MuJoCo renders and the detectors check pixel by pixel. Modelled: the model's run time (125 ms a frame, like a small network on an edge device), the rover's driving, the belt, the thermal camera (a temperature per object plus noise) and the radio (in range or not). [How to run them](demo/mujoco/README.md), [raw results](demo/mujoco/runs).
+
+### Memory: held while tasks wait, given back when they are done
+
+The idea is to size a budget to the work you expect, with the [capacity formula](#plan-capacity-before-you-deploy), so that in normal running nothing is refused. Quicx does not hold that budget in memory. It maps the address space once, and a page takes physical memory only while it holds tasks. When a page empties, it joins the warm pages, which stay backed for the next burst (`warm_pages`, an eighth of the pages by default); beyond those, an empty page goes back to the OS at once (`madvise`). So a generous budget costs only what is in use. If the estimate was short and the budget fills, the value levels settle it: the least valuable waiting work makes room, and the memory stays where it is.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/memory-dark.png">
+  <img src="docs/assets/memory-light.png" alt="Two charts of memory over time. A burst of 200,000 tasks: Quicx rises to 22.6 MB and falls page by page as its queue drains, to 2.2 MB the moment it is empty; RabbitMQ peaks at 268 MB and takes about 30 seconds to come down to 130 MB. Two daemons of 512 KiB: the camera daemon grows by 448 KB as its 28 pages fill, stays flat while it evicts 1,466 frames, and gives 24 pages back within 0.1 s of being drained, keeping 4 warm pages; the commands daemon stays at 1,056 KB." width="100%">
+</picture>
+
+- On the robots the budget was too small on purpose: 80 KB, 146 frames, the same limit RabbitMQ had. The rover's Quicx was full most of the run. It accepted 1,937 frames, evicted 888 of them for more valuable ones and refused 1,452 that no less valuable waiting frame could make room for, and its whole process stayed at 1.0 MB. RabbitMQ's process used 120 MB for the same 146 frames.
+- A burst of 200,000 tasks, into a 64 MB budget with 64 warm pages (1 MB) and into RabbitMQ with no limit, drained by 4 workers each. Quicx's process went from 1.1 MB to 22.6 MB, fell page by page as the queue drained, and was at 2.2 MB the moment it was empty: its idle footprint and the warm pages. RabbitMQ went from 120 MB to 268 MB, was at 243 MB when its queue was empty, 222 MB 5 s later, and came down to 130 MB over the next 30 s.
+- Two daemons of 512 KiB on one machine, from the [isolation test](#isolation-a-daemon-per-part-a-core-per-daemon). The camera's daemon started at 1,024 KB and grew by one 16 KiB page at a time as its pages filled, 448 KB for all 28. Full, it evicted 1,466 frames and grew no more. When a worker drained it, 24 of the 28 pages went back to the OS within 0.1 s, and it settled at 1,104 KB with its 4 warm pages. The commands' daemon next to it stayed at 1,056 KB from start to end: one daemon's flood takes nothing from another.
+
+The same run in MuJoCo. The rack ([`demo/pool/rack.py`](demo/pool/rack.py)) replays the run's own events through apool's page rules, so each tray shows what its page's memory is doing: raised while it holds tasks, low while it is empty and kept warm, sunk once its memory is back with the OS.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/rack-memory-dark.png">
+  <img src="docs/assets/rack-memory-light.png" alt="The two daemons drawn in MuJoCo at three moments. Before the flood, the camera daemon has all 28 pages with the OS, 1,024 KB. Full, all 28 trays are raised and filled, evicted frames fly into a bin, 1,472 KB. Drained, 4 trays sit low as warm pages and 24 are sunk back to the OS, 1,104 KB. The commands daemon has one warm page and 1,056 KB at every moment." width="100%">
+</picture>
+
 ## Plan capacity before you deploy
 
 A task is a 64-byte record plus its payload, rounded up to 16 bytes. A 16 KiB page holds as many blocks as fit whole. Three pages hold connections and workers, and 1/64 of the task pages are kept for a size that has none yet:
@@ -143,6 +195,8 @@ An example: a camera makes 30 frames a second and the model analyses 10, so 20 m
 
 ## Isolation: a daemon per part, a core per daemon
 
+Running several daemons gives two things. Each part of a device gets its own resources, a memory budget, a core and a port, so one part cannot take what another needs. And the work grows with the cores: **two daemons on two cores did 1.92 times the work of one**.
+
 A budget is a wall: whatever happens to the flow of tasks, the queue cannot take memory the model or the OS needs. Several daemons turn that into isolation between the parts of a device. Give the camera, the motor commands and the telemetry a daemon each, with its own budget: a flood of frames fills the camera's budget and nothing else, and a stop command never waits behind frames. Each daemon is a separate process with its own port, budget, CLI socket and pid file. Daemons share nothing, so they never wait for each other, and work can be spread across several the way a load balancer spreads requests.
 
 ```sh
@@ -160,6 +214,8 @@ On Linux, pin each daemon to its own core with `taskset -c N`. On an Intel i3-21
 | 2 | 17,500 tasks/s | 35,000 tasks/s | 96-97 % |
 
 Two daemons do 1.92 times the work of one. The core has to be theirs: with nothing pinned and the test's clients on the same cores, the second daemon adds 29 %. On an Apple M4 Pro, where the test's clients run on the same cores, the total stays at the machine's limit but splits evenly: six daemons got 10,000 tasks/s each, within 5 % of one another. With ten daemons of 8 MiB on one machine, filling one to its limit left the other nine accepting tasks as before; an idle daemon takes about 1.4 MiB. [Scripts](docs/report/scripts/several), [Linux results](docs/report/results/several/linux-i3.md), [Mac results](docs/report/results/several/summary.md).
+
+What isolation means for a device, measured with two daemons of 512 KiB on the M4 Pro ([`demo/pool/isolation_test.py`](demo/pool/isolation_test.py)). The camera's daemon gets 6,000 frames at 1,500 a second, far more than its 4,088 places, with no worker until the flood is over: it fills its 28 pages and evicts 1,466 of its least valuable frames, and then a worker drains it. The commands' daemon gets a level-15 command every 25 ms the whole time and has a worker that does each at once. All 315 commands were done and none was refused, and a command took no longer from submit to done during the flood than before it: 0.13 ms median during the flood, 0.18 ms before it (0.26 ms at the 99th percentile during the flood). The commands' daemon used the same memory from start to end, 1,056 KB, while the camera's daemon grew by 448 KB and gave 384 KB back ([the chart above](#memory-held-while-tasks-wait-given-back-when-they-are-done)).
 
 The default port keeps `/tmp/quicx.sock` and `/tmp/quicx.pid`; any other port uses `/tmp/quicx-<port>.sock` and `/tmp/quicx-<port>.pid`.
 
@@ -215,6 +271,25 @@ Each technique comes from an earlier allocator. I put every one behind its own s
 | Control pool | reserved pools in Linux (`mempool`) [[7]](#ref-7) | workers can register even when the task pool is full | 3 pages of the budget |
 
 Two more were tried and aren't used. Taking blocks from the fullest page first (Hoard [[2]](#ref-2)) made no difference for queue traffic and cost about 5 ns per task. Giving long-lived blocks pages of their own (LLAMA [[5]](#ref-5)) only helps if the caller says which tasks will live long, and the daemon doesn't do that yet. The 16 KiB page size was measured too: 4 KiB pages made each operation slower (22.2 against 14.9 ns per task), and 64 KiB pages held fewer tasks in a mixed queue (23,680 against 29,952).
+
+### The pages at work
+
+<img src="docs/assets/rack-capacity.jpg" alt="The MuJoCo rack: 28 trays full of 112-byte blocks, 4,088 tasks accepted, next to the real quicx status output" width="100%">
+
+Eight tests in [`demo/pool/pool_tests.py`](demo/pool/pool_tests.py) drive the real daemon on a 512 KiB budget: 32 pages of 16 KiB, of which 28 hold tasks (3 are the control pool and 1 holds the page records). They check exact numbers in the stats that `quicx status` reads. All 8 pass:
+
+| Test | What it checks | Result |
+|---|---|---|
+| Each size gets its own pages | 48, 400 and 900 B payloads get 112, 464 and 976 B blocks, 146, 35 and 16 to a page, each size in pages of its own | 3 + 2 + 2 pages |
+| Exactly as many tasks as the pages hold | 28 pages × 146 = 4,088 tasks accepted, the next 200 refused | 4,088 accepted, 200 refused |
+| Full: the least valuable task makes room | full of level-2 tasks, 300 level-9 tasks evict exactly the 300 oldest | ids 1-300 evicted |
+| Never evicts a more valuable task | full of level-9 tasks, 100 level-3 tasks are refused | 0 evicted |
+| Evicts only when the freed block fits | full of 112 B blocks, 20 tasks of 976 B are refused and nothing is evicted | 0 evicted |
+| Free pages move between sizes | drained, the 28 pages are free; 300 big tasks take 19 of them as 976 B pages | 112 B pages 28 → 0, 976 B pages 0 → 19 |
+| Highest level first, oldest first | 120 tasks at six levels reach a worker in exactly that order | 120 of 120 |
+| Memory goes back to the OS | a burst adds 448 KB (28 × 16 KiB); after the drain, all but the 4 warm pages go back | 1,024 → 1,472 → 1,104 KB |
+
+The stats count blocks and pages per size, not which block is in which page. [`demo/pool/pool_model.py`](demo/pool/pool_model.py) follows the lists of `apool.c` in the same order: a size fills the page at the head of its list; a new page is the most recently emptied warm page, or else the next cold one in address order; inside a page the most recently freed block goes out first; a page whose last block is freed goes to the head of the warm list, and past the warm limit the coldest gives its memory back. Replayed through it, each of the 912 stats samples of the eight tests is a state the model passes through, in order, and every test ends in exactly the state the daemon reports. The MuJoCo rack in the pictures here ([`demo/pool/rack.py`](demo/pool/rack.py)) is drawn from that replay, so every task in them sits in the page and slot apool gave it.
 
 ## Measured
 
@@ -340,16 +415,32 @@ reserve_pages = auto    # pages held back by the reserve (1/64 of the pages)
 
 A misspelled key or a value that can't be used stops Quicx before it starts, with the file and line, for example `quicx.conf:14: purge must be on or off, not 'sometimes'`. `--port` on the command line overrides the file.
 
-## What Quicx does not do
+<a id="what-quicx-does-not-do"></a>
+## When not to use Quicx
 
-- Nothing is persisted. A restart empties the queue.
-- There is no redelivery. A task is freed as it is sent, so if the worker dies, the task is gone.
-- No retries or delayed tasks.
-- Payloads over 1,024 bytes are refused with `ERROR 0x03`. For bigger tasks build with `make MAX_PAYLOAD=N` (a multiple of 16, up to 16,320); for large data, send a path or an id and keep the data elsewhere.
-- One daemon uses one core. For more, run one daemon per core.
-- No real-time deadlines.
+Quicx is made for one machine that is short of memory and whose tasks are not all worth the same. Some jobs are outside that by design, and for those another tool fits better:
 
-If losing a task when a worker crashes is not acceptable for you, use a broker with at-least-once delivery, such as beanstalkd or Redis Streams.
+- Several machines must share one queue. A daemon is one process on one machine, with no cluster, replication or failover; spreading work across daemons is up to the producers.
+- Many consumers need the same message, or you need to read it again later. Each task goes to one worker, once. For fan-out use publish/subscribe (MQTT, NATS); for a log you can replay, Kafka or NATS JetStream.
+- The work has a deadline in time, such as a motor control loop. Quicx decides what runs first and what is kept, but promises no time. Keep the RTOS for that.
+- The data is large. A task carries at most 1,024 bytes and a bigger one is refused with `ERROR 0x03` (up to 16,320 with `make MAX_PAYLOAD=N`, a multiple of 16). Send a path or an id and keep the data elsewhere.
+- There is no operating system. On a microcontroller, the RTOS's own queue is the one to use.
+- The queue never fills and every task is worth the same. Then eviction never runs and what Quicx adds is the hard memory limit; if you don't need that, the queue you already run will do.
+
+One daemon uses one core, also by design; for more, run one daemon per core.
+
+### Not there yet: I am working on these
+
+These keep Quicx from some jobs today. Each can be added without giving up the memory budget, and I am working on them:
+
+- Delivery that survives a worker crash. A task's memory is freed as it is sent to a worker, so a worker that dies mid-task loses it (at-most-once). The change: keep the task's block until the worker answers DONE or FAILED, and give the task to another worker if the first one disconnects (at-least-once). The block stays inside the budget, so the capacity is still known in advance.
+- Keeping the queue over a restart. Nothing is persisted, so a restart or a crashed daemon empties the queue. The change: an optional journal on disk that the daemon replays when it starts, for the queues that need it.
+- Retries and delayed tasks. The change: a task that FAILED goes back into the queue a set number of times, and a task can carry the time it should run. The 64-byte task record already has a `retries_left` field for this.
+- Access control. The daemon listens on every interface with no authentication and no encryption. The change: a `bind` setting, so it can listen on the machine only, and a shared key that a client sends when it connects. Until then, keep the port on the machine or on a private network behind a firewall.
+- Windows. Quicx builds for Linux and macOS: it waits on sockets with epoll or kqueue and maps its budget with `mmap`. A Windows build needs the same from Windows (I/O completion ports and `VirtualAlloc`).
+- Values for tasks sent without one. They all get level 8 today. The change: `admission = learned`, where the daemon learns a level from the workers' results ([research](#research-learning-what-a-task-is-worth)).
+
+Until the first two are in, use a broker with at-least-once delivery that writes to disk for work that must never be lost, such as a payment, an order or an email that has to go out: RabbitMQ with durable queues, Redis Streams or beanstalkd.
 
 ## Building and tests
 
@@ -386,6 +477,8 @@ docs/report/scripts/         benchmarks: bench (C load generator), admission, se
 docs/report/results/         raw output of every run
 docs/research/learned-value/ simulation of learned task values
 docs/assets/                 images used in this README
+demo/mujoco/                 three robots in MuJoCo, Quicx against RabbitMQ, and a burst of 200,000 tasks
+demo/pool/                   the pool tests, the isolation test and the MuJoCo rack that draws them
 releases/vX.Y.Z/             make release output (not committed); published to Quicx-Engine/Quicx-Releases with SHA256SUMS
 quicx.conf                   every setting, with its default value
 CHANGELOG.md                 what changed between releases
