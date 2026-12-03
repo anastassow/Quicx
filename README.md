@@ -167,6 +167,13 @@ The idea is to size a budget to the work you expect, with the [capacity formula]
 - A burst of 200,000 tasks, into a 64 MB budget with 64 warm pages (1 MB) and into RabbitMQ with no limit, drained by 4 workers each. Quicx's process went from 1.1 MB to 22.6 MB, fell page by page as the queue drained, and was at 2.2 MB the moment it was empty: its idle footprint and the warm pages. RabbitMQ went from 120 MB to 268 MB, was at 243 MB when its queue was empty, 222 MB 5 s later, and came down to 130 MB over the next 30 s.
 - Two daemons of 512 KiB on one machine, from the [isolation test](#isolation-a-daemon-per-part-a-core-per-daemon). The camera's daemon started at 1,024 KB and grew by one 16 KiB page at a time as its pages filled, 448 KB for all 28. Full, it evicted 1,466 frames and grew no more. When a worker drained it, 24 of the 28 pages went back to the OS within 0.1 s, and it settled at 1,104 KB with its 4 warm pages. The commands' daemon next to it stayed at 1,056 KB from start to end: one daemon's flood takes nothing from another.
 
+The same run in MuJoCo. The rack ([`demo/pool/rack.py`](demo/pool/rack.py)) replays the run's own events through apool's page rules, so each tray shows what its page's memory is doing: raised while it holds tasks, low while it is empty and kept warm, sunk once its memory is back with the OS.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/rack-memory-dark.png">
+  <img src="docs/assets/rack-memory-light.png" alt="The two daemons drawn in MuJoCo at three moments. Before the flood, the camera daemon has all 28 pages with the OS, 1,024 KB. Full, all 28 trays are raised and filled, evicted frames fly into a bin, 1,472 KB. Drained, 4 trays sit low as warm pages and 24 are sunk back to the OS, 1,104 KB. The commands daemon has one warm page and 1,056 KB at every moment." width="100%">
+</picture>
+
 ## Plan capacity before you deploy
 
 A task is a 64-byte record plus its payload, rounded up to 16 bytes. A 16 KiB page holds as many blocks as fit whole. Three pages hold connections and workers, and 1/64 of the task pages are kept for a size that has none yet:

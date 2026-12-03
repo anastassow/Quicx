@@ -266,6 +266,65 @@ def memory(pal):
     return c
 
 
+def rack_memory(pal):
+    """the isolation run in MuJoCo (demo/pool/rack.py stills), with each daemon's measured memory"""
+    import base64
+    import json
+    sys.path.insert(0, os.path.join(DEMO, "pool"))
+    import pool_model
+    stills = os.path.join(DEMO, "pool", "footage", "stills")
+    recs = {n: json.load(open(os.path.join(DEMO, "pool", "runs", f"isolation_{n}.json"))) for n in ("camera", "commands")}
+    res = json.load(open(os.path.join(DEMO, "pool", "runs", "isolation.json")))
+    moments = [(0.6, "Before the flood", "0.6 s"), (5.95, "Full, frames arriving", "5.9 s"), (8.0, "Drained", "8.0 s")]
+
+    def state(rec, t):
+        m = pool_model.Model(rec["task_pages"], rec["warm"])
+        ev = done = 0
+        for e in pool_model.ordered(rec["events"]):
+            if e[1] > t:
+                break
+            pool_model._apply(m, e)
+            ev += e[0] == "evi"
+            done += e[0] == "done"
+        used = sum(1 for pg in m.pages if pg.bs is not None)
+        warm = sum(1 for i in m.warm if m.pages[i].bs is None)
+        mem = [s[7] for s in rec["timeline"] if s[0] <= t][-1]
+        return used, warm, rec["task_pages"] - used - warm, mem, ev, done
+
+    W, H = 1600, 700
+    c = Canvas(pal, W, H)
+    c.text(60, 64, "Two daemons in MuJoCo: memory taken while it is needed, given back after", size=30, weight=700, color="text")
+    c.text(60, 98, "Each tray is one 16 KiB page of a 512 KiB budget. Raised: it holds tasks. Low: empty and kept warm "
+                   "for the next burst. Sunk: its memory is with the OS.", size=17, color="body")
+    x0, iw, ih, gap = 250, 420, 155, 18
+    for k, (t, name, when) in enumerate(moments):
+        x = x0 + k * (iw + gap)
+        c.text(x, 152, name, size=17, weight=600, color="text")
+        c.text(x + iw, 152, when, size=14, mono=True, color="muted", anchor="end")
+    for r, (n, label, sub) in enumerate((("camera", "Camera daemon", "6,000 frames, then a worker"),
+                                          ("commands", "Commands daemon", "a command every 25 ms"))):
+        y = 172 + r * 250
+        c.text(60, y + 70, label, size=18, weight=600, color="text")
+        c.text(60, y + 94, sub, size=14, color="muted")
+        for k, (t, _, _) in enumerate(moments):
+            x = x0 + k * (iw + gap)
+            img = base64.b64encode(open(os.path.join(stills, f"isolation_{n}-{t}.jpg"), "rb").read()).decode()
+            c.items.append(f'<image x="{x}" y="{y}" width="{iw}" height="{ih}" preserveAspectRatio="xMidYMid slice" '
+                           f'href="data:image/jpeg;base64,{img}"/>')
+            c.rect(x, y, iw, ih, fill=None, stroke="line", rx=6)
+            used, warm, cold, mem, ev, done = state(recs[n], t)
+            c.text(x, y + ih + 30, f"{mem:,} KB", size=19, weight=700, color="text")
+            parts = [f"{used} in use" if used else "", f"{warm} warm" if warm else "", f"{cold} with the OS" if cold else ""]
+            c.text(x + 104, y + ih + 30, " · ".join(p for p in parts if p), size=14.5, color="body")
+            if n == "camera" and k == 1:
+                c.text(x, y + ih + 54, f"{ev:,} frames evicted for more valuable ones", size=14, color="muted")
+            if n == "camera" and k == 2:
+                c.text(x, y + ih + 54, f"{done:,} frames done by the worker in {res['drain_s']:.1f} s", size=14, color="muted")
+    c.text(60, 670, f"Source: demo/pool/isolation_test.py on an Apple M4 Pro, drawn by demo/pool/rack.py from the run's own events "
+                    f"(every stats sample matches). Memory: macOS physical footprint of each whole daemon.", size=14, color="dim")
+    return c
+
+
 def main():
     bad = 0
     for name, fn, title, desc in (
@@ -278,6 +337,10 @@ def main():
              "RabbitMQ peaks at 268 MB and takes about 30 s to come down to 130 MB. Two daemons of 512 KiB: the "
              "flooded camera daemon grows by its 28 pages and gives 24 back once drained; the commands daemon "
              "stays at 1,056 KB"),
+            ("rack-memory", rack_memory, "Two Quicx daemons in MuJoCo",
+             "The isolation run drawn in MuJoCo at three moments. The camera daemon: 1,024 KB with every page "
+             "with the OS, 1,472 KB with all 28 pages in use while frames are evicted, 1,104 KB once drained "
+             "with 4 pages kept warm and 24 back with the OS. The commands daemon: 1,056 KB at every moment"),
             ("results", results, "Quicx v1.0.4 vs v2.0.0",
              "v2.0.0 fits 46,593 tasks of 100 B in 8 MiB where v1.0.4 fits 655, and holds about 2 MB "
              "instead of 9 MB after a burst, on macOS and Linux")):
