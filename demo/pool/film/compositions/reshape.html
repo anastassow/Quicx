@@ -1,0 +1,58 @@
+<template>
+  <style>
+    @font-face { font-family: "QuicxDisplay"; src: url("assets/fonts/Archivo-Display.ttf"); font-weight: 860; }
+    @font-face { font-family: "QuicxLabel"; src: url("assets/fonts/Archivo-Label.ttf"); font-weight: 620; }
+    @font-face { font-family: "QuicxBody"; src: url("assets/fonts/Archivo-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Medium.ttf"); font-weight: 560; }
+    #root { position: absolute; inset: 0; background: #0a171d; overflow: hidden; }
+    #rs-frame { position: absolute; left: 384px; top: 108px; width: 1920px; height: 1080px; transform: scale(0.8); transform-origin: 0 0; }
+    #rs-frame video { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+    #rs-title { position: absolute; left: 120px; top: 110px; width: 560px; font-size: 84px; }
+    .rs-cap { position: absolute; left: 122px; top: 330px; width: 520px; font-size: 38px; color: #edf2f5; }
+    .rs-n { position: absolute; left: 120px; }
+    .rs-n .label { font-size: 30px; color: #a1b0b9; }
+    .rs-n .mono { font-size: 104px; line-height: 1; color: #edf2f5; font-weight: 560; }
+    #rs-n1 { top: 600px; }
+    #rs-n2 { top: 790px; }
+  </style>
+  <div id="root" data-composition-id="reshape" data-width="1920" data-height="1080">
+    <div id="rs-frame">
+      <!-- test 6, from above: fill at 3x, drain at 1.1x, the big tasks at 0.6x -->
+      <video id="rs-va" class="clip" data-start="0" data-duration="2" data-media-start="0" data-playback-rate="3"
+        data-track-index="0" muted playsinline src="assets/footage/pages_move.mp4"></video>
+      <video id="rs-vb" class="clip" data-start="2" data-hf-media-start-basis="local" data-duration="4" data-media-start="6.0" data-playback-rate="1.1"
+        data-track-index="0" muted playsinline src="assets/footage/pages_move.mp4"></video>
+      <video id="rs-vc" class="clip" data-start="6" data-hf-media-start-basis="local" data-duration="7" data-media-start="10.4" data-playback-rate="0.595"
+        data-track-index="0" muted playsinline src="assets/footage/pages_move.mp4"></video>
+    </div>
+    <div id="rs-title" class="display">Free pages move between sizes</div>
+    <div id="rs-c1" class="body rs-cap">Every page holds 112-byte blocks.</div>
+    <div id="rs-c2" class="body rs-cap">A worker drains them. Empty pages go back to one free list.</div>
+    <div id="rs-c3" class="body rs-cap">900-byte tasks arrive and take the same pages, cut into 976-byte blocks.</div>
+    <div id="rs-n1" class="rs-n"><div class="label">Pages of 112 B blocks</div><div class="mono" id="rs-p112">0</div></div>
+    <div id="rs-n2" class="rs-n"><div class="label">Pages of 976 B blocks</div><div class="mono" id="rs-p976">0</div></div>
+  </div>
+  <script>
+    (function () {
+      const U = window.QXU, F = "pages_move";
+      const segs = [[0, 2, 0, 3], [2, 6, 6.0, 1.1], [6, 13, 10.4, 0.595]];
+      const tl = gsap.timeline({ paused: true });
+      U.wordsIn(tl, document.querySelector("#rs-title"), 0.15);
+      tl.fromTo(["#rs-n1", "#rs-n2"], { opacity: 0 }, { opacity: 1, duration: 0.25, stagger: 0.08 }, 0.4);
+      const c = ["#rs-c1", "#rs-c2", "#rs-c3"].map((s) => document.querySelector(s));
+      U.wordsIn(tl, c[0], 0.25);
+      U.wordsOut(tl, c[0], 2.02);
+      U.wordsIn(tl, c[1], 2.25, 0.05);
+      U.wordsOut(tl, c[1], 5.85);
+      U.wordsIn(tl, c[2], 6.1, 0.05);
+      const a = document.querySelector("#rs-p112"), b = document.querySelector("#rs-p976");
+      U.drive(tl, 13, (t) => {
+        const tau = U.tau(segs, t);
+        a.textContent = U.val(F, "p112", tau);
+        b.textContent = U.val(F, "p976", tau);
+      });
+      window.__timelines["reshape"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,25 @@
+<template>
+  <style>
+    @font-face { font-family: "QuicxDisplay"; src: url("assets/fonts/Archivo-Display.ttf"); font-weight: 860; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+    #root { position: absolute; inset: 0; background: #0a171d; overflow: hidden; }
+    #en-logo { position: absolute; left: 640px; top: 250px; width: 640px; height: 277px; }
+    #en-line { position: absolute; left: 0; right: 0; top: 600px; text-align: center; font-size: 64px; }
+    #en-repo { position: absolute; left: 0; right: 0; top: 710px; text-align: center; font-size: 32px; color: #a1b0b9; }
+  </style>
+  <div id="root" data-composition-id="end" data-width="1920" data-height="1080">
+    <img id="en-logo" src="assets/quicx-logo.svg" alt="Quicx" />
+    <div id="en-line" class="display">Keeps the valuable work when memory is full</div>
+    <div id="en-repo" class="mono">github.com/anastassow/Quicx · demo/pool</div>
+  </div>
+  <script>
+    (function () {
+      const U = window.QXU;
+      const tl = gsap.timeline({ paused: true });
+      // the logo arrives with the scene's own pull-back; the words after it settles
+      U.wordsIn(tl, document.querySelector("#en-line"), 0.7, 0.07);
+      tl.fromTo("#en-repo", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, 1.5);
+      window.__timelines["end"] = tl;
+    })();
+  </script>
+</template>

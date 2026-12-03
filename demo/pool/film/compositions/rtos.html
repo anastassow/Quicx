@@ -1,0 +1,47 @@
+<template>
+  <style>
+    @font-face { font-family: "QuicxDisplay"; src: url("assets/fonts/Archivo-Display.ttf"); font-weight: 860; }
+    @font-face { font-family: "QuicxLabel"; src: url("assets/fonts/Archivo-Label.ttf"); font-weight: 620; }
+    @font-face { font-family: "QuicxBody"; src: url("assets/fonts/Archivo-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+    #root { position: absolute; inset: 0; background: #0a171d; overflow: hidden; }
+    #rt-title { position: absolute; left: 120px; top: 96px; font-size: 76px; }
+    #rt-sub { position: absolute; left: 122px; top: 186px; width: 1700px; font-size: 36px; color: #edf2f5; }
+    .rt-row { position: absolute; left: 120px; padding-left: 36px; border-left: 4px solid #ff5700; }
+    #rt-1 { top: 330px; }
+    #rt-2 { top: 500px; }
+    #rt-3 { top: 670px; }
+    .rt-row .display { font-size: 64px; text-transform: none; }
+    .rt-row .mono { font-size: 30px; color: #a1b0b9; margin-top: 14px; }
+    .rt-row .mono b { color: #edf2f5; font-weight: 400; }
+    #rt-no { position: absolute; left: 120px; top: 880px; font-size: 34px; color: #a1b0b9; }
+  </style>
+  <div id="root" data-composition-id="rtos" data-width="1920" data-height="1080">
+    <div id="rt-title" class="display">What a real-time OS gives a queue, on Linux</div>
+    <div id="rt-sub" class="body">On microcontrollers, FreeRTOS and Zephyr give a queue these. Robots run their cameras on Linux.</div>
+    <div id="rt-1" class="rt-row"><div class="display">Memory fixed before the device starts</div>
+      <div class="mono"><b>test 2:</b> 28 pages hold exactly 4,088 tasks, and never more</div></div>
+    <div id="rt-2" class="rt-row"><div class="display">Critical work goes first</div>
+      <div class="mono"><b>test 7:</b> highest level first, 120 of 120 in order</div></div>
+    <div id="rt-3" class="rt-row"><div class="display">When full, the least valuable work makes room</div>
+      <div class="mono"><b>test 3:</b> the 300 oldest level-2 tasks made room for level 9</div></div>
+    <div id="rt-no" class="label">Not hard deadlines: for motor control, keep the RTOS.</div>
+  </div>
+  <script>
+    (function () {
+      const U = window.QXU;
+      const el = (s) => document.querySelector(s);
+      const tl = gsap.timeline({ paused: true });
+      U.wordsIn(tl, el("#rt-title"), 0.15);
+      U.wordsIn(tl, el("#rt-sub"), 0.9, 0.04);
+      // one claim per beat, each with the test in this film that showed it
+      [["#rt-1", 2.0], ["#rt-2", 3.5], ["#rt-3", 5.0]].forEach(([id, at]) => {
+        tl.fromTo(id, { borderLeftColor: "rgba(255,87,0,0)" }, { borderLeftColor: "rgba(255,87,0,1)", duration: 0.2 }, at);
+        U.wordsIn(tl, el(id + " .display"), at, 0.07);
+        tl.fromTo(el(id + " .mono"), { opacity: 0 }, { opacity: 1, duration: 0.25 }, at + 0.5);
+      });
+      U.wordsIn(tl, el("#rt-no"), 7.0, 0.05);
+      window.__timelines["rtos"] = tl;
+    })();
+  </script>
+</template>

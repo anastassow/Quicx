@@ -1,0 +1,23 @@
+# Generated files, rebuilt by the scripts (see each README): recordings,
+# footage, renders, installs. The code, the raw results (summary.json,
+# runs/*.json) and the screenshots the READMEs show stay in the repository.
+mujoco/runs/**/*.mp4
+mujoco/runs/**/*.npz
+mujoco/runs/**/*.png
+pool/footage/
+pool/film/renders/
+pool/film/assets/footage/
+pool/film/assets/audio/
+pool/film/CLAUDE.md
+video/node_modules/
+video/out/
+video/public/
+video/public-full/
+pool/film/.hyperframes/
+pool/film/.thumbnails/
+pool/film/.transcode-cache/
+pool/film/.waveform-cache/
+pool/film/AGENTS.md
+
+# the robot meshes are .obj files, which the root .gitignore drops as object files
+!mujoco/menagerie/**/*.obj

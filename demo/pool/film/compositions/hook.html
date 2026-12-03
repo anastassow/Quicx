@@ -1,0 +1,32 @@
+<template>
+  <style>
+    @font-face { font-family: "QuicxDisplay"; src: url("assets/fonts/Archivo-Display.ttf"); font-weight: 860; }
+    @font-face { font-family: "QuicxBody"; src: url("assets/fonts/Archivo-Regular.ttf"); font-weight: 400; }
+    #root { position: absolute; inset: 0; background: #0a171d; overflow: hidden; }
+    #hook-title { position: absolute; left: 120px; top: 118px; font-size: 132px; text-transform: none; }
+    #hook-title div { white-space: nowrap; }
+    #hook-sub { position: absolute; left: 124px; top: 560px; font-size: 46px; color: #edf2f5; }
+  </style>
+  <div id="root" data-composition-id="hook" data-width="1920" data-height="1080">
+    <!-- the rack mid-burst: capacity test, hero camera, 0.5x (60 fps footage, so every frame is real) -->
+    <video id="hook-v" class="clip footage" data-start="0" data-duration="7" data-media-start="1.0" data-playback-rate="0.5"
+      data-track-index="0" muted playsinline src="assets/footage/capacity-hero.mp4"></video>
+    <div id="hook-title" class="display">
+      <div id="hook-l1"><span class="hot">512 KiB.</span></div>
+      <div id="hook-l2">28 PAGES.</div>
+      <div id="hook-l3">NOT A BYTE MORE.</div>
+    </div>
+    <div id="hook-sub" class="body">The Quicx memory pool, tested against the real daemon.</div>
+  </div>
+  <script>
+    (function () {
+      const U = window.QXU;
+      const tl = gsap.timeline({ paused: true });
+      // "512 KiB." is there from the first frame (the thumbnail); the rest arrives
+      U.wordsIn(tl, document.querySelector("#hook-l2"), 1.55, 0.09);
+      U.wordsIn(tl, document.querySelector("#hook-l3"), 2.65, 0.09);
+      U.wordsIn(tl, document.querySelector("#hook-sub"), 4.1);
+      window.__timelines["hook"] = tl;
+    })();
+  </script>
+</template>

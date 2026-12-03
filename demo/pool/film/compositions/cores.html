@@ -1,0 +1,73 @@
+<template>
+  <style>
+    @font-face { font-family: "QuicxDisplay"; src: url("assets/fonts/Archivo-Display.ttf"); font-weight: 860; }
+    @font-face { font-family: "QuicxLabel"; src: url("assets/fonts/Archivo-Label.ttf"); font-weight: 620; }
+    @font-face { font-family: "QuicxBody"; src: url("assets/fonts/Archivo-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Medium.ttf"); font-weight: 560; }
+    #root { position: absolute; inset: 0; background: #0a171d; overflow: hidden; }
+    #co-sub { position: absolute; left: 122px; top: 190px; font-size: 40px; color: #edf2f5; }
+    .co-row { position: absolute; left: 120px; width: 1300px; }
+    #co-r1 { top: 360px; }
+    #co-r2 { top: 560px; }
+    .co-row .label { font-size: 34px; color: #edf2f5; margin-bottom: 16px; }
+    .co-bar { position: relative; height: 72px; display: flex; gap: 6px; }
+    .co-seg { height: 72px; background: #ff5700; transform-origin: 0 50%; border-radius: 3px; }
+    .co-seg.one { background: #a1b0b9; }
+    .co-val { position: absolute; top: 12px; font-size: 40px; color: #edf2f5; white-space: nowrap; }
+    .co-seg-n { position: absolute; top: 18px; left: 20px; font-size: 30px; color: #0a171d; font-weight: 560; white-space: nowrap; }
+    #co-x { position: absolute; right: 120px; top: 330px; text-align: right; }
+    #co-x .mono { font-size: 220px; line-height: 1; color: #ff5700; font-weight: 560; letter-spacing: -0.03em; }
+    #co-x .label { font-size: 34px; color: #edf2f5; margin-top: 10px; }
+    #co-ten { position: absolute; left: 122px; top: 780px; font-size: 40px; color: #edf2f5; }
+    #co-src { position: absolute; left: 120px; top: 900px; width: 1680px; font-size: 30px; color: #a1b0b9; }
+  </style>
+  <div id="root" data-composition-id="cores" data-width="1920" data-height="1080">
+    <div id="co-title" class="display shot-title">A core per daemon</div>
+    <div id="co-sub" class="body">Each daemon is one thread that shares nothing. Pin one to each core.</div>
+    <div id="co-r1" class="co-row">
+      <div class="label">1 daemon, 1 core</div>
+      <div class="co-bar"><div class="co-seg one" id="co-s0"></div><div class="co-val mono" id="co-v1"></div></div>
+    </div>
+    <div id="co-r2" class="co-row">
+      <div class="label">2 daemons, 2 cores</div>
+      <div class="co-bar"><div class="co-seg" id="co-s1"><span class="co-seg-n mono" id="co-n1"></span></div><div class="co-seg" id="co-s2"><span class="co-seg-n mono" id="co-n2"></span></div><div class="co-val mono" id="co-v2"></div></div>
+    </div>
+    <div id="co-x"><div class="mono" id="co-ratio"></div><div class="label">the work of one daemon</div></div>
+    <div id="co-ten" class="body">With ten daemons on one machine, filling one left the other nine untouched.</div>
+    <div id="co-src" class="label"></div>
+  </div>
+  <script>
+    (function () {
+      const U = window.QXU, C = window.QX.cores;
+      const W = 980 / C.two;                       // px per task/s: 35,000 tasks/s fills 980 px
+      const el = (s) => document.querySelector(s);
+      el("#co-s0").style.width = C.one * W + "px";
+      el("#co-s1").style.width = C.per_two * W + "px";
+      el("#co-s2").style.width = C.per_two * W + "px";
+      el("#co-v1").style.left = C.one * W + 24 + "px";
+      el("#co-v2").style.left = C.two * W + 30 + "px";
+      el("#co-v1").textContent = U.fmt(C.one) + " tasks/s";
+      el("#co-v2").textContent = U.fmt(C.two) + " tasks/s";
+      el("#co-n1").textContent = U.fmt(C.per_two);
+      el("#co-n2").textContent = U.fmt(C.per_two);
+      el("#co-ratio").textContent = C.ratio + "×";
+      el("#co-src").textContent = C.where + " · Quicx README";
+      const tl = gsap.timeline({ paused: true });
+      U.wordsIn(tl, el("#co-title"), 0.15);
+      U.wordsIn(tl, el("#co-sub"), 0.6, 0.05);
+      // the chart in reading order: the first bar, then the two daemons one after the other, then the ratio
+      tl.fromTo("#co-r1 .label", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 1.4);
+      tl.fromTo("#co-s0", { scaleX: 0 }, { scaleX: 1, duration: 0.6, ease: "expo.out" }, 1.5);
+      tl.fromTo("#co-v1", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 1.9);
+      tl.fromTo("#co-r2 .label", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 2.5);
+      tl.fromTo("#co-s1", { scaleX: 0 }, { scaleX: 1, duration: 0.6, ease: "expo.out" }, 2.6);
+      tl.fromTo("#co-s2", { scaleX: 0 }, { scaleX: 1, duration: 0.6, ease: "expo.out" }, 2.85);
+      tl.fromTo(["#co-n1", "#co-n2", "#co-v2"], { opacity: 0 }, { opacity: 1, duration: 0.2, stagger: 0.06 }, 3.3);
+      tl.fromTo("#co-x", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, 4.2);
+      tl.fromTo("#co-src", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 3.5);
+      U.wordsIn(tl, el("#co-ten"), 4.9, 0.05);
+      window.__timelines["cores"] = tl;
+    })();
+  </script>
+</template>

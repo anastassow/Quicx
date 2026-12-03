@@ -64,3 +64,6 @@ dkms.conf
 
 # Python bytecode (tests/e2e, docs/report/scripts)
 __pycache__/
+
+# MuJoCo writes this log next to wherever it runs
+MUJOCO_LOG.TXT

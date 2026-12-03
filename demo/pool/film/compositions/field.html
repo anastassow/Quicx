@@ -1,0 +1,68 @@
+<template>
+  <style>
+    @font-face { font-family: "QuicxDisplay"; src: url("assets/fonts/Archivo-Display.ttf"); font-weight: 860; }
+    @font-face { font-family: "QuicxLabel"; src: url("assets/fonts/Archivo-Label.ttf"); font-weight: 620; }
+    @font-face { font-family: "QuicxBody"; src: url("assets/fonts/Archivo-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Medium.ttf"); font-weight: 560; }
+    #root { position: absolute; inset: 0; background: #0a171d; overflow: hidden; }
+    .fd-band { position: absolute; left: 0; right: 0; background: #0a171d; }
+    #fd-top { top: 0; height: 214px; border-bottom: 1px solid rgba(190, 222, 236, 0.16); }
+    #fd-bot { bottom: 0; height: 236px; border-top: 1px solid rgba(190, 222, 236, 0.16); }
+    #fd-title { position: absolute; left: 120px; top: 64px; font-size: 80px; }
+    #fd-sub { position: absolute; left: 122px; top: 146px; font-size: 38px; color: #edf2f5; }
+    #fd-label { position: absolute; left: 120px; top: 870px; font-size: 30px; color: #a1b0b9; }
+    .fd-n { position: absolute; top: 916px; display: flex; align-items: baseline; gap: 18px; }
+    .fd-n .who { font-family: "QuicxLabel"; font-weight: 620; font-size: 32px; color: #edf2f5; }
+    .fd-n .mono { font-size: 96px; line-height: 1; color: #edf2f5; font-weight: 560; }
+    .fd-n .of { font-size: 40px; color: #7f909a; }
+    #fd-q { left: 120px; }
+    #fd-q .mono { color: #ff5700; }
+    #fd-r { left: 560px; }
+    #fd-speed { position: absolute; right: 120px; top: 870px; font-size: 30px; color: #a1b0b9; text-align: right; }
+    #fd-med { position: absolute; right: 120px; top: 870px; text-align: right; }
+    #fd-med .label { font-size: 30px; color: #a1b0b9; }
+    #fd-med .mono { font-size: 46px; color: #edf2f5; margin-top: 12px; font-weight: 560; white-space: pre; }
+  </style>
+  <div id="root" data-composition-id="field" data-width="1920" data-height="1080">
+    <!-- the field rover of the earlier MuJoCo films: a close shot, then the whole 2-minute run at 10x, then close again -->
+    <video id="fd-va" class="clip footage" data-start="0" data-duration="2" data-media-start="37.5" data-playback-rate="1"
+      data-track-index="0" muted playsinline src="assets/footage/rover-film-close.mp4"></video>
+    <video id="fd-vb" class="clip footage" data-start="2" data-hf-media-start-basis="local" data-duration="11.6" data-media-start="0" data-playback-rate="10"
+      data-track-index="0" muted playsinline src="assets/footage/rover-film-wide.mp4"></video>
+    <video id="fd-vc" class="clip footage" data-start="13.6" data-hf-media-start-basis="local" data-duration="1.9" data-media-start="110" data-playback-rate="1"
+      data-track-index="0" muted playsinline src="assets/footage/rover-film-close.mp4"></video>
+    <div id="fd-top" class="fd-band"></div>
+    <div id="fd-bot" class="fd-band"></div>
+    <div id="fd-title" class="display">In the field: a rover in MuJoCo</div>
+    <div id="fd-sub" class="body">30 photos a second, time to check 8. RabbitMQ 4.4.1 gets the same photos.</div>
+    <div id="fd-label" class="label">Sick plant patches found</div>
+    <div id="fd-q" class="fd-n"><span class="who">Quicx</span><span class="mono" id="fd-qn">0</span><span class="of" id="fd-qo">/ 13</span></div>
+    <div id="fd-r" class="fd-n"><span class="who">RabbitMQ</span><span class="mono" id="fd-rn">0</span><span class="of" id="fd-ro">/ 13</span></div>
+    <div id="fd-speed" class="label">The whole 2-minute run, 10× speed</div>
+    <div id="fd-med"><div class="label">Median time to find one</div><div class="mono" id="fd-medv"></div></div>
+  </div>
+  <script>
+    (function () {
+      const U = window.QXU, F = window.QX.field;
+      document.querySelectorAll("#fd-qo, #fd-ro").forEach((e) => (e.textContent = "/ " + F.patches));
+      document.querySelector("#fd-medv").innerHTML = `<span style="color:#ff5700">Quicx ${F.median_q} s</span>  ·  RabbitMQ ${F.median_r} s`;
+      const tl = gsap.timeline({ paused: true });
+      U.wordsIn(tl, document.querySelector("#fd-title"), 0.15);
+      U.wordsIn(tl, document.querySelector("#fd-sub"), 0.8, 0.05);
+      tl.fromTo(["#fd-label", "#fd-q", "#fd-r"], { opacity: 0 }, { opacity: 1, duration: 0.3, stagger: 0.08 }, 1.7);
+      tl.fromTo("#fd-speed", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 2.0);
+      tl.to("#fd-speed", { opacity: 0, duration: 0.15 }, 12.2);
+      tl.fromTo("#fd-med", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2 }, 12.45);
+      const qn = document.querySelector("#fd-qn"), rn = document.querySelector("#fd-rn");
+      // the run's clock: counting starts with the 10x shot, at the run's first second
+      const runT = (t) => (t < 2 ? -1 : t < 13.6 ? (t - 2) * 10 : 999);
+      U.drive(tl, 15.5, (t) => {
+        const r = runT(t);
+        qn.textContent = F.finds_q.filter((x) => x <= r).length;
+        rn.textContent = F.finds_r.filter((x) => x <= r).length;
+      });
+      window.__timelines["field"] = tl;
+    })();
+  </script>
+</template>

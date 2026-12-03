@@ -1,0 +1,53 @@
+<template>
+  <style>
+    @font-face { font-family: "QuicxDisplay"; src: url("assets/fonts/Archivo-Display.ttf"); font-weight: 860; }
+    @font-face { font-family: "QuicxLabel"; src: url("assets/fonts/Archivo-Label.ttf"); font-weight: 620; }
+    @font-face { font-family: "QuicxBody"; src: url("assets/fonts/Archivo-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Medium.ttf"); font-weight: 560; }
+    #root { position: absolute; inset: 0; background: #0a171d; overflow: hidden; }
+    #pf-q { position: absolute; left: 120px; top: 120px; font-size: 92px; }
+    #pf-n { position: absolute; left: 112px; top: 320px; font-size: 160px; line-height: 1; color: #edf2f5; font-weight: 560; letter-spacing: -0.03em; }
+    #pf-n .of { color: #7f909a; }
+    #pf-what { position: absolute; left: 122px; top: 530px; width: 860px; font-size: 42px; color: #edf2f5; }
+    #pf-grid { position: absolute; left: 1140px; top: 300px; width: 684px; display: grid; grid-template-columns: repeat(38, 14px); gap: 4px; }
+    #pf-grid i { width: 14px; height: 14px; border-radius: 2px; background: #132730; display: block; }
+    #pf-grid i.on { background: #ff5700; }
+    #pf-end { position: absolute; left: 120px; top: 800px; font-size: 80px; }
+    #pf-src { position: absolute; left: 1140px; top: 770px; width: 684px; font-size: 30px; color: #a1b0b9; }
+  </style>
+  <div id="root" data-composition-id="proof" data-width="1920" data-height="1080">
+    <div id="pf-q" class="display">Is the rack telling the truth?</div>
+    <div id="pf-n" class="mono"><span id="pf-count" class="hot">0</span><span class="of"> / 912</span></div>
+    <div id="pf-what" class="body">stats samples where the rack shows exactly what quicx reported: pages and live blocks for every size.</div>
+    <div id="pf-grid"></div>
+    <div id="pf-end" class="display">Not one sample differs.</div>
+    <div id="pf-src" class="label">One square per sample. The rack follows apool.c's page rules, replayed from each test's own events.</div>
+  </div>
+  <script>
+    (function () {
+      const U = window.QXU, QX = window.QX;
+      const [ok, total] = QX.samples;
+      document.querySelector("#pf-n .of").textContent = " / " + total;
+      const grid = document.querySelector("#pf-grid");
+      const cells = [];
+      for (let i = 0; i < total; i++) { const c = document.createElement("i"); grid.appendChild(c); cells.push(c); }
+      const tl = gsap.timeline({ paused: true });
+      U.wordsIn(tl, document.querySelector("#pf-q"), 0.15);
+      tl.fromTo("#pf-n", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 1.0);
+      U.wordsIn(tl, document.querySelector("#pf-what"), 2.7, 0.05);
+      U.wordsIn(tl, document.querySelector("#pf-end"), 5.3, 0.09);
+      U.wordsIn(tl, document.querySelector("#pf-src"), 4.0, 0.04);
+      // the count runs 1.0 -> 2.4 s; every square is one sample matched
+      const count = document.querySelector("#pf-count");
+      U.drive(tl, 8.5, (t) => {
+        const u = Math.max(0, Math.min(1, (t - 1.0) / 1.4));
+        const e = 1 - Math.pow(1 - u, 3);
+        const n = Math.round(e * ok);
+        count.textContent = U.fmt(n);
+        for (let i = 0; i < total; i++) cells[i].className = i < n ? "on" : "";
+      });
+      window.__timelines["proof"] = tl;
+    })();
+  </script>
+</template>

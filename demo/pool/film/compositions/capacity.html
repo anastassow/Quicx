@@ -1,0 +1,50 @@
+<template>
+  <style>
+    @font-face { font-family: "QuicxDisplay"; src: url("assets/fonts/Archivo-Display.ttf"); font-weight: 860; }
+    @font-face { font-family: "QuicxLabel"; src: url("assets/fonts/Archivo-Label.ttf"); font-weight: 620; }
+    @font-face { font-family: "QuicxBody"; src: url("assets/fonts/Archivo-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Medium.ttf"); font-weight: 560; }
+    #root { position: absolute; inset: 0; background: #0a171d; overflow: hidden; }
+    #cp-title { font-size: 72px; }
+    #cp-count { position: absolute; right: 120px; top: 40px; text-align: right; }
+    #cp-count .label { font-size: 30px; color: #a1b0b9; margin-bottom: 4px; }
+    #cp-n { font-size: 100px; line-height: 1; color: #edf2f5; font-weight: 560; }
+    #cp-eq { font-size: 40px; color: #edf2f5; margin-top: 8px; }
+    #cp-strip .term div:first-child { color: #edf2f5; }
+  </style>
+  <div id="root" data-composition-id="capacity" data-width="1920" data-height="1080">
+    <!-- test 2: the last pages fill; 0.5x of 60 fps footage -->
+    <video id="cp-v" class="clip footage" data-start="0" data-duration="8" data-media-start="5.0" data-playback-rate="0.5"
+      data-track-index="0" muted playsinline src="assets/footage/capacity.mp4"></video>
+    <div id="cp-title" class="display shot-title">Exactly as many tasks as the pages hold</div>
+    <div id="cp-count">
+      <div class="label">Tasks accepted</div>
+      <div id="cp-n" class="mono">0</div>
+      <div id="cp-eq" class="mono">= 28 pages × 146</div>
+    </div>
+    <div id="cp-strip" class="strip"><div id="cp-term" class="term"></div></div>
+  </div>
+  <script>
+    (function () {
+      const U = window.QXU, F = "capacity", M0 = 5.0, RATE = 0.5;
+      const tl = gsap.timeline({ paused: true });
+      const full = (5.18 + 0.6 - M0) / RATE;          // the last page fills 5.18 s into the test
+      U.wordsIn(tl, document.querySelector("#cp-title"), 0.15);
+      tl.fromTo("#cp-count", { opacity: 0 }, { opacity: 1, duration: 0.25, ease: "power2.out" }, 0.3);
+      tl.fromTo("#cp-n", { color: "#edf2f5" }, { color: "#ff5700", duration: 0.12, ease: "none" }, full);
+      U.wordsIn(tl, document.querySelector("#cp-eq"), full + 0.45, 0.07);
+      // the real `quicx status` the test ran once the pool was full
+      const st = window.QX.runs.capacity.statuses[0][2].split("\n").filter((l) => /^\s+(memory|pool|112B)/.test(l) || /^\s+pool /.test(l));
+      const lines = U.fillTerm(document.querySelector("#cp-term"), ["$ ./quicxd status --port 16495", ...st.map((l) => l.replace(/^ {2}/, ""))]);
+      tl.fromTo("#cp-strip", { yPercent: 100 }, { yPercent: 0, duration: 0.5, ease: "expo.out" }, 3.6);
+      U.linesIn(tl, lines, 3.75, 0.08);
+      const n = document.querySelector("#cp-n");
+      U.drive(tl, 8, (t) => {
+        const tau = M0 + t * RATE;
+        n.textContent = U.fmt(U.val(F, "acc", tau));
+      });
+      window.__timelines["capacity"] = tl;
+    })();
+  </script>
+</template>

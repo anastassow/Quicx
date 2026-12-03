@@ -1,0 +1,45 @@
+<template>
+  <style>
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: "QuicxMono"; src: url("assets/fonts/JetBrainsMono-Medium.ttf"); font-weight: 560; }
+    #root { position: absolute; inset: 0; background: #061015; overflow: hidden; }
+    #rs2-cam { position: absolute; inset: 0; }
+    #rs2-view { position: absolute; left: 120px; top: 110px; width: 1700px; height: 860px; overflow: hidden; }
+    #rs2-lines { position: absolute; left: 0; top: 0; }
+    #rs2-lines .last { color: #edf2f5; font-weight: 560; }
+    #rs2-lines .last .hot { color: #ff5700; }
+  </style>
+  <div id="root" data-composition-id="result" data-width="1920" data-height="1080">
+    <div id="rs2-cam">
+      <div id="rs2-view"><div id="rs2-lines" class="term"></div></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const U = window.QXU, T = window.QX.terminal.map((l) => l[1]);
+      const box = document.querySelector("#rs2-lines");
+      const lines = U.fillTerm(box, T);
+      lines[0].classList.add("cmd");
+      const last = lines[lines.length - 1];
+      last.classList.add("last");
+      last.innerHTML = last.textContent.replace(/^(\d+ of \d+ passed)/, '<span class="hot">$1</span>');
+      const LH = 28 * 1.38, VIEW = 860, GAP = 0.05, START = 0.0, PRE = 6;
+      const tl = gsap.timeline({ paused: true });
+      // the whole run's output again, a line every 0.05 s; the view scrolls as a terminal does
+      // the first lines are on screen at the cut, as a terminal mid-run would show them
+      U.linesIn(tl, lines.slice(PRE, -1), START, GAP);
+      const lastAt = START + (lines.length - 1 - PRE) * GAP + 0.5;   // a beat of stillness before the payoff
+      tl.fromTo(last, { opacity: 0 }, { opacity: 1, duration: 0.01 }, lastAt);
+      // then the camera pushes in on the last line
+      const cam = document.querySelector("#rs2-cam");
+      const shown = (t) => (t >= lastAt ? lines.length : Math.max(PRE, Math.min(lines.length - 1, PRE + Math.floor((t - START) / GAP) + 1)));
+      const scrollAt = (n) => Math.max(0, n * LH - VIEW + LH * 0.5);
+      const finalY = 110 + lines.length * LH - scrollAt(lines.length) - LH / 2;
+      tl.fromTo(cam, { scale: 1 }, { scale: 1.9, duration: 1.2, ease: "power2.inOut", transformOrigin: `120px ${finalY}px` }, lastAt + 0.6);
+      U.drive(tl, 7, (t) => {
+        box.style.transform = `translateY(${-scrollAt(shown(t))}px)`;
+      });
+      window.__timelines["result"] = tl;
+    })();
+  </script>
+</template>

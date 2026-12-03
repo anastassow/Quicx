@@ -1,0 +1,248 @@
+{
+  "fps": 30,
+  "seams": [
+    {
+      "id": "hook->machine",
+      "cut": 7,
+      "technique": "zoom-through: deeper into the rack",
+      "exit": {
+        "selector": "#hook",
+        "axis": "z",
+        "dir": 1
+      },
+      "entry": {
+        "selector": "#machine",
+        "axis": "z",
+        "dir": 1
+      },
+      "blur": 18
+    },
+    {
+      "id": "machine->run",
+      "cut": 20,
+      "technique": "cut-the-curve LEFT",
+      "exit": {
+        "selector": "#machine",
+        "axis": "x",
+        "dir": -1
+      },
+      "entry": {
+        "selector": "#run",
+        "axis": "x",
+        "dir": -1
+      }
+    },
+    {
+      "id": "run->sizes",
+      "cut": 27.5,
+      "technique": "zoom-through: from the terminal into the rack",
+      "exit": {
+        "selector": "#run",
+        "axis": "z",
+        "dir": 1
+      },
+      "entry": {
+        "selector": "#sizes",
+        "axis": "z",
+        "dir": 1
+      },
+      "blur": 18
+    },
+    {
+      "id": "sizes->capacity",
+      "cut": 36.0,
+      "technique": "cut-the-curve LEFT",
+      "exit": {
+        "selector": "#sizes",
+        "axis": "x",
+        "dir": -1
+      },
+      "entry": {
+        "selector": "#capacity",
+        "axis": "x",
+        "dir": -1
+      }
+    },
+    {
+      "id": "capacity->evict",
+      "cut": 44.0,
+      "technique": "cut-the-curve LEFT",
+      "exit": {
+        "selector": "#capacity",
+        "axis": "x",
+        "dir": -1
+      },
+      "entry": {
+        "selector": "#evict",
+        "axis": "x",
+        "dir": -1
+      }
+    },
+    {
+      "id": "evict->reshape",
+      "cut": 53.5,
+      "technique": "cut-the-curve LEFT",
+      "exit": {
+        "selector": "#evict",
+        "axis": "x",
+        "dir": -1
+      },
+      "entry": {
+        "selector": "#reshape",
+        "axis": "x",
+        "dir": -1
+      }
+    },
+    {
+      "id": "reshape->order",
+      "cut": 66.5,
+      "technique": "cut-the-curve LEFT",
+      "exit": {
+        "selector": "#reshape",
+        "axis": "x",
+        "dir": -1
+      },
+      "entry": {
+        "selector": "#order",
+        "axis": "x",
+        "dir": -1
+      }
+    },
+    {
+      "id": "order->memory",
+      "cut": 76.0,
+      "technique": "cut-the-curve LEFT",
+      "exit": {
+        "selector": "#order",
+        "axis": "x",
+        "dir": -1
+      },
+      "entry": {
+        "selector": "#memory",
+        "axis": "x",
+        "dir": -1
+      }
+    },
+    {
+      "id": "memory->proof",
+      "cut": 90.0,
+      "technique": "cut-the-curve LEFT",
+      "exit": {
+        "selector": "#memory",
+        "axis": "x",
+        "dir": -1
+      },
+      "entry": {
+        "selector": "#proof",
+        "axis": "x",
+        "dir": -1
+      }
+    },
+    {
+      "id": "proof->result",
+      "cut": 98.5,
+      "technique": "cut-the-curve UP: the conclusion rises",
+      "exit": {
+        "selector": "#proof",
+        "axis": "y",
+        "dir": -1
+      },
+      "entry": {
+        "selector": "#result",
+        "axis": "y",
+        "dir": -1
+      }
+    },
+    {
+      "id": "result->field",
+      "cut": 105.5,
+      "technique": "cut-the-curve LEFT",
+      "exit": {
+        "selector": "#result",
+        "axis": "x",
+        "dir": -1
+      },
+      "entry": {
+        "selector": "#field",
+        "axis": "x",
+        "dir": -1
+      }
+    },
+    {
+      "id": "field->robots",
+      "cut": 121.0,
+      "technique": "cut-the-curve LEFT",
+      "exit": {
+        "selector": "#field",
+        "axis": "x",
+        "dir": -1
+      },
+      "entry": {
+        "selector": "#robots",
+        "axis": "x",
+        "dir": -1
+      }
+    },
+    {
+      "id": "robots->isolation",
+      "cut": 130.0,
+      "technique": "cut-the-curve LEFT",
+      "exit": {
+        "selector": "#robots",
+        "axis": "x",
+        "dir": -1
+      },
+      "entry": {
+        "selector": "#isolation",
+        "axis": "x",
+        "dir": -1
+      }
+    },
+    {
+      "id": "isolation->cores",
+      "cut": 143.0,
+      "technique": "cut-the-curve LEFT",
+      "exit": {
+        "selector": "#isolation",
+        "axis": "x",
+        "dir": -1
+      },
+      "entry": {
+        "selector": "#cores",
+        "axis": "x",
+        "dir": -1
+      }
+    },
+    {
+      "id": "cores->rtos",
+      "cut": 151.5,
+      "technique": "cut-the-curve LEFT",
+      "exit": {
+        "selector": "#cores",
+        "axis": "x",
+        "dir": -1
+      },
+      "entry": {
+        "selector": "#rtos",
+        "axis": "x",
+        "dir": -1
+      }
+    },
+    {
+      "id": "rtos->end",
+      "cut": 161.5,
+      "technique": "inverse zoom-through: the mark arrives",
+      "exit": {
+        "selector": "#rtos",
+        "axis": "z",
+        "dir": -1
+      },
+      "entry": {
+        "selector": "#end",
+        "axis": "z",
+        "dir": -1
+      },
+      "blur": 18
+    }
+  ]
+}

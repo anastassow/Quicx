@@ -1,0 +1,190 @@
+{
+ "act": "rover",
+ "against": "refuse",
+ "overflow": "drop-head",
+ "seed": 7,
+ "frames": 3393,
+ "sick_frames": 866,
+ "capacity": 146,
+ "pool": "80K",
+ "model_ms": 125,
+ "cam_hz": 30,
+ "frames_late": 0,
+ "patches_seen": 13,
+ "sides": [
+  {
+   "title": "Quicx",
+   "rule": "admission = value  \u00b7  80 KB budget",
+   "analysed": 904,
+   "analysed_flag": 497,
+   "dropped": 966,
+   "dropped_flag": 193,
+   "refused": 1376,
+   "refused_flag": 79,
+   "accepted": 2016,
+   "flag_pct": 57.39,
+   "mem_mb": 1.03,
+   "evicted": 966,
+   "stats": {
+    "idle": 0,
+    "busy": 1,
+    "queued": 146,
+    "submitted": 2019,
+    "completed": 906,
+    "failed": 0,
+    "pool": 32640,
+    "usable": 16384,
+    "used": 16384,
+    "evicted": 966,
+    "mem_kb": 1056
+   },
+   "sick_pct": 57.39,
+   "sick_fast_pct": 17.55,
+   "patches_found": 13,
+   "median_find": 0.6504690647125244,
+   "finds": [
+    [
+     3.43,
+     0.5
+    ],
+    [
+     4.64,
+     1.011
+    ],
+    [
+     10.32,
+     0.649
+    ],
+    [
+     16.68,
+     0.344
+    ],
+    [
+     18.55,
+     0.916
+    ],
+    [
+     34.48,
+     0.848
+    ],
+    [
+     39.65,
+     0.65
+    ],
+    [
+     54.47,
+     7.506
+    ],
+    [
+     78.93,
+     0.956
+    ],
+    [
+     83.03,
+     0.421
+    ],
+    [
+     90.55,
+     0.607
+    ],
+    [
+     96.92,
+     0.307
+    ],
+    [
+     111.35,
+     0.737
+    ]
+   ]
+  },
+  {
+   "title": "Plain queue",
+   "rule": "admission = refuse  \u00b7  80 KB budget",
+   "analysed": 903,
+   "analysed_flag": 342,
+   "dropped": 0,
+   "dropped_flag": 0,
+   "refused": 2342,
+   "refused_flag": 518,
+   "accepted": 1050,
+   "flag_pct": 39.49,
+   "mem_mb": 1.03,
+   "evicted": 0,
+   "stats": {
+    "idle": 0,
+    "busy": 1,
+    "queued": 146,
+    "submitted": 1051,
+    "completed": 904,
+    "failed": 0,
+    "pool": 32640,
+    "usable": 16384,
+    "used": 16384,
+    "evicted": 0,
+    "mem_kb": 1056
+   },
+   "sick_pct": 39.49,
+   "sick_fast_pct": 25.87,
+   "patches_found": 13,
+   "median_find": 0.9717202186584473,
+   "finds": [
+    [
+     3.41,
+     0.481
+    ],
+    [
+     4.61,
+     0.972
+    ],
+    [
+     10.06,
+     0.394
+    ],
+    [
+     16.71,
+     0.381
+    ],
+    [
+     18.44,
+     0.807
+    ],
+    [
+     34.81,
+     1.179
+    ],
+    [
+     39.73,
+     0.728
+    ],
+    [
+     54.42,
+     7.448
+    ],
+    [
+     80.79,
+     2.815
+    ],
+    [
+     83.68,
+     1.064
+    ],
+    [
+     90.54,
+     0.599
+    ],
+    [
+     97.99,
+     1.378
+    ],
+    [
+     111.75,
+     1.138
+    ]
+   ]
+  }
+ ],
+ "frames_on_disk": 294,
+ "fps": 54.9,
+ "seconds": 120.04,
+ "machine": "macOS-26.5.1-arm64-arm-64bit-Mach-O"
+}
