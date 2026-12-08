@@ -1,0 +1,17 @@
+{
+  "quicx": "../../quicxd",
+  "admission": "refuse",
+  "seconds": 70.7,
+  "sick_plants": 21,
+  "sick_plants_found": 21,
+  "false_hits": 0,
+  "frames": {"sent": 4237, "analysed": 2809, "evicted": 0, "refused": 1427,
+    "by_level": {"3": {"sent": 1069, "analysed": 661, "evicted": 0, "refused": 407}, "8": {"sent": 2646, "analysed": 1769, "evicted": 0, "refused": 877}, "12": {"sent": 522, "analysed": 379, "evicted": 0, "refused": 143}}},
+  "frames_showing_a_sick_plant": {"sent": 698, "analysed": 506, "evicted": 0, "refused": 192},
+  "detector_crash": {"at": 12.05, "task": 324, "given_again": true, "analysed_by_detector": 0, "frames_given_twice": 1},
+  "commands": {"sent": 3530, "applied": 3530, "latency_ms": {"p50": 0.121, "p99": 0.229, "max": 1.112}, "watchdog_stops": 0},
+  "radio_frames_delivered": 23,
+  "sick": [3, 4, 10, 11, 12, 27, 28, 57, 58, 59, 68, 69, 70, 73, 89, 113, 114, 115, 116, 117, 118],
+  "found_at": {"3": 3.49, "4": 4.19, "10": 9.06, "11": 9.75, "12": 10.58, "27": 5.77, "28": 6.54, "57": 30.61, "58": 29.91, "59": 29.14, "68": 38.79, "69": 37.86, "70": 37.12, "73": 34.75, "89": 56.39, "113": 58.77, "114": 59.67, "115": 60.37, "116": 61.17, "117": 62.11, "118": 62.84},
+  "memory": {"camera_budget": 278400, "camera_peak_used": 262144, "control_budget": 212864, "control_peak_used": 16384}
+}
