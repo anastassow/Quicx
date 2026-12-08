@@ -23,7 +23,9 @@ typedef struct {
 /* structure for connections */
 typedef struct Connection {
     int      fd;        /* fd of the connection */
-    ConnType type;      /* current type of the connection */
+    uint8_t  type;      /* current type of the connection, a ConnType */
+    uint8_t  _pad;
+    uint16_t rx;        /* its slot in server.c's table of half-read frames */
     union {
         WorkerConnectionBody worker; 
     } as;

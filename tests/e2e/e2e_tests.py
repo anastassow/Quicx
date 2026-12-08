@@ -14,6 +14,10 @@ tests
   liveness-N  after the queue is full, a NEW worker can still connect and drain
               every task (the control pool), for payloads of N bytes
   stale       DONE from a connection that never sent READY must not crash
+  slow-sender a frame sent a byte at a time does not hold up other clients
+  pipelined   many frames in one write are all read
+  send-close  many frames, then the producer stops sending: all are still read,
+              though the first read sees only the head of them
   double-ready READY twice on one connection is still one worker
   worker-lost a worker that disconnects mid-task gives the task back;
               after four lost workers the producer gets FAILED "worker lost"
@@ -212,6 +216,95 @@ def recv_or_none(c, timeout):
         return None
 
 
+def t_slow_sender():
+    """a frame that arrives a byte at a time must not hold up anyone else"""
+    d = fresh()
+    try:
+        w = Conn(PORT)
+        w.send(READY)
+        b = Conn(PORT)
+        a = Conn(PORT)
+        time.sleep(0.05)
+        data = frame(SUBMIT, submit_body(b"slow", b"0123456789"))
+        worst = [0.0]
+        done = threading.Event()
+
+        def heartbeats():
+            while not done.is_set():
+                t0 = time.time()
+                b.send(HEARTBEAT)
+                b.recv(10)
+                worst[0] = max(worst[0], time.time() - t0)
+                time.sleep(0.02)
+        th = threading.Thread(target=heartbeats)
+        th.start()
+        for byte in data:                       # 21 bytes, about 3 s
+            a.send_raw(bytes([byte]))
+            time.sleep(0.15)
+        done.set()
+        th.join()
+        report("slow-sender/others-not-delayed", worst[0] < 0.1,
+               f"worst heartbeat {worst[0] * 1000:.1f} ms while one frame took {len(data) * 0.15:.1f} s")
+        t, _ = a.recv()
+        task = recv_or_none(w, 3)
+        report("slow-sender/frame-accepted-whole",
+               t == OK and task is not None and task[0] == TASK and task[1].endswith(b"slow0123456789"),
+               f"reply type {t}")
+
+        # half a frame, then the peer goes away: the daemon drops it and goes on
+        c = Conn(PORT)
+        c.send_raw(data[:9])
+        time.sleep(0.1)
+        c.close()
+        time.sleep(0.2)
+        p = Conn(PORT)
+        p.send(SUBMIT, submit_body(b"t", b"after"))
+        t2, _ = p.recv()
+        report("slow-sender/half-frame-then-close", d.alive() and t2 == OK, f"next submit -> type {t2}")
+    finally:
+        d.stop()
+
+
+def t_pipelined():
+    """many frames in one write are all read"""
+    d = fresh()
+    try:
+        p = Conn(PORT)
+        n = 1000
+        p.send_raw(b"".join(frame(SUBMIT, submit_body(b"p", struct.pack(">I", i))) for i in range(n)))
+        ids = []
+        for _ in range(n):
+            t, body = p.recv()
+            if t != OK:
+                break
+            ids.append(struct.unpack(">I", body[:4])[0])
+        report("pipelined/one-write-many-frames", len(ids) == n and ids == sorted(ids),
+               f"{len(ids)}/{n} OK in order")
+    finally:
+        d.stop()
+
+
+def t_send_then_close():
+    """frames sent just before the producer half-closes are all read"""
+    d = fresh()
+    try:
+        for n in (300, 3000):
+            p = Conn(PORT)
+            p.send_raw(b"".join(frame(SUBMIT, submit_body(b"c", bytes(100))) for _ in range(n)))
+            p.s.shutdown(socket.SHUT_WR)          # the daemon sees EOF behind the frames
+            oks = 0
+            try:
+                while True:
+                    t, _ = p.recv()
+                    oks += t == OK
+            except (ConnectionError, socket.timeout):
+                pass
+            p.close()
+            report(f"send-close/all-read-{n}", oks == n, f"{oks}/{n} OK")
+    finally:
+        d.stop()
+
+
 def t_double_ready():
     """READY twice on one connection is still one worker"""
     d = fresh()
@@ -338,6 +431,9 @@ if __name__ == "__main__":
     for size in (16, 32, 100, 900):
         t_refusal_liveness(size)
     t_stale()
+    t_slow_sender()
+    t_pipelined()
+    t_send_then_close()
     t_double_ready()
     t_worker_lost()
     t_done_check()
