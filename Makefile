@@ -43,6 +43,8 @@ QUICX_CORE = src/alloc/apool.c \
 # make          the daemon and its tests
 # make test     run the unit tests
 # make e2e      run the end-to-end tests against ./quicxd (python3)
+# make libquicx the C client library, build/libquicx.a
+# make client-check  run the C client's tests against ./quicxd
 # make bench    the allocator benchmarks
 all: quicxd test_apool test_config test_wire test_admission
 
@@ -51,7 +53,8 @@ bench: bench_apool bench_purge
 # the targets list no header or source dependencies, so they are phony:
 # every `make` rebuilds them and a source change can never leave a stale binary
 .PHONY: all bench test e2e check-big quicxd-8k release clean dsym_remove build_dir \
-        quicxd test_apool test_config test_wire test_admission bench_apool bench_purge
+        quicxd test_apool test_config test_wire test_admission bench_apool bench_purge \
+        libquicx test_client client-check examples
 
 build_dir:
 	@mkdir -p $(BUILD)
@@ -106,6 +109,27 @@ test: test_apool test_config test_wire test_admission
 
 e2e: quicxd
 	python3 tests/e2e/e2e_tests.py ./quicxd 16391
+
+# libquicx, the C client: src/client/quicx_client.{h,c}, POSIX only, no malloc.
+# Built with every warning on, since other people's programs compile it too.
+CLIENT_FLAGS = -std=c99 -Wall -Wextra -Wpedantic -O2 \
+               -DQUICX_MAX_PAYLOAD=$(MAX_PAYLOAD)
+
+libquicx: build_dir
+	$(CC) $(CLIENT_FLAGS) -c src/client/quicx_client.c -o $(BUILD)/quicx_client.o
+	ar rcs $(BUILD)/libquicx.a $(BUILD)/quicx_client.o
+
+test_client: libquicx
+	$(CC) $(CLIENT_FLAGS) -Isrc tests/client/test_client.c $(BUILD)/libquicx.a \
+	-o $(BUILD)/$@ -lpthread
+
+client-check: quicxd test_client
+	python3 tests/client/run_client_tests.py ./quicxd ./$(BUILD)/test_client 16392
+
+# the two programs from the README: a producer and a worker
+examples: libquicx
+	$(CC) $(CLIENT_FLAGS) -Isrc examples/c/producer.c $(BUILD)/libquicx.a -o $(BUILD)/example_producer
+	$(CC) $(CLIENT_FLAGS) -Isrc examples/c/worker.c $(BUILD)/libquicx.a -o $(BUILD)/example_worker
 
 # a daemon for payloads up to 8 KiB, checked against the capacity formula
 quicxd-8k: build_dir
