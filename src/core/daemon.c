@@ -40,6 +40,9 @@ void daemon_handle_message(Connection* conn, Message* msg, Quicx* quicx) {
 
         case MSG_READY: {
 
+            /* one connection is one worker: a second READY changes nothing */
+            if (conn->as.worker.worker) break;
+
             Worker* w = worker_add(&quicx->pool, &quicx->ctrl, conn->fd);
             if(!w) {
                 protocol_send_error(conn->fd, ERR_QUEUE_FULL, "worker pool full");

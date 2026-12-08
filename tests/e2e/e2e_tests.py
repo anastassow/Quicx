@@ -14,6 +14,7 @@ tests
   liveness-N  after the queue is full, a NEW worker can still connect and drain
               every task (the control pool), for payloads of N bytes
   stale       DONE from a connection that never sent READY must not crash
+  double-ready READY twice on one connection is still one worker
   non-reader  a producer that never reads its replies is disconnected
 """
 import random
@@ -190,6 +191,35 @@ def t_stale():
         d.stop()
 
 
+def stats():
+    """idle workers, busy workers, waiting tasks"""
+    c = Conn(PORT)
+    try:
+        c.send(STATS)
+        t, body = c.recv()
+        return struct.unpack(">LLL", body[:12])
+    finally:
+        c.close()
+
+
+def t_double_ready():
+    """READY twice on one connection is still one worker"""
+    d = fresh()
+    try:
+        w = Conn(PORT)
+        w.send(READY)
+        w.send(READY)
+        time.sleep(0.1)
+        idle, busy, _ = stats()
+        report("double-ready/one-worker", (idle, busy) == (1, 0), f"idle/busy {idle}/{busy}")
+        w.close()
+        time.sleep(0.2)
+        idle, busy, _ = stats()
+        report("double-ready/none-left-after-close", (idle, busy) == (0, 0), f"idle/busy {idle}/{busy}")
+    finally:
+        d.stop()
+
+
 def t_non_reader():
     """a producer that never reads its replies is disconnected, not waited for"""
     d = fresh()
@@ -229,5 +259,6 @@ if __name__ == "__main__":
     for size in (16, 32, 100, 900):
         t_refusal_liveness(size)
     t_stale()
+    t_double_ready()
     t_non_reader()
     print(f"SUMMARY passed={sum(results)} failed={len(results) - sum(results)}", flush=True)
