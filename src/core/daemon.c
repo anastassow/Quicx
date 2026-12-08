@@ -56,29 +56,26 @@ void daemon_handle_message(Connection* conn, Message* msg, Quicx* quicx) {
             break;
         }
 
-        case MSG_DONE: {
-
-            if (conn->as.worker.worker) {
-                if (conn->as.worker.worker->current_fd >= 0)
-                    protocol_send_done(conn->as.worker.worker->current_fd, msg->as.done.task_id);
-                worker_set_idle(&quicx->pool, conn->as.worker.worker);
-                conn->as.worker.worker->current_fd = -1;
-            }
-            stats_task_completed(&quicx->stats);
-            try_dispatch(quicx);
-
-            break;
-        }
-
+        case MSG_DONE:
         case MSG_FAILED: {
 
-            if (conn->as.worker.worker) {
-                if (conn->as.worker.worker->current_fd >= 0)
-                    protocol_send_failed(conn->as.worker.worker->current_fd, msg->as.failed.task_id, msg->as.failed.reason);
-                conn->as.worker.worker->current_fd = -1;
-                worker_set_idle(&quicx->pool, conn->as.worker.worker);
+            /* only the task this worker holds can be answered */
+            Worker*  w  = conn->as.worker.worker;
+            uint32_t id = msg->type == MSG_DONE ? msg->as.done.task_id : msg->as.failed.task_id;
+            if (!w || !w->task || w->task->id != id) {
+                protocol_send_error(conn->fd, ERR_INVALID_MSG, "not this worker's task");
+                break;
             }
-            stats_task_failed(&quicx->stats);
+
+            Task* t = worker_set_idle(&quicx->pool, w);
+            if (t->producer_fd >= 0) {
+                if (msg->type == MSG_DONE) protocol_send_done(t->producer_fd, t->id);
+                else                       protocol_send_failed(t->producer_fd, t->id, msg->as.failed.reason);
+            }
+            apool_free(&quicx->mem, t);   /* the payload lives in the same block */
+
+            if (msg->type == MSG_DONE) stats_task_completed(&quicx->stats);
+            else                       stats_task_failed(&quicx->stats);
             try_dispatch(quicx);
 
             break;
@@ -151,22 +148,46 @@ static void forget_producer(void* ctx, Task* t) {
     if (t->producer_fd == fd) t->producer_fd = -1;
 }
 
+/*
+Function for the task of a worker that disconnected before it answered.
+The task goes back to the front of its level for the next worker. After
+TASK_MAX_RETRIES + 1 lost workers it is given up: the producer gets FAILED
+"worker lost".
+*/
+static void return_task(Quicx* quicx, Task* t) {
+    if (t->retries_left > 0) {
+        t->retries_left--;
+        t->status = TASK_WAITING;
+        queue_push_front(&quicx->queue, t);
+        return;
+    }
+
+    if (t->producer_fd >= 0)
+        protocol_send_failed(t->producer_fd, t->id, "worker lost");
+    stats_task_failed(&quicx->stats);
+    apool_free(&quicx->mem, t);
+}
+
 void daemon_handle_disconnect(Connection* conn, Quicx* quicx) {
 
     /*
     results and eviction notices go to the producer's fd. once that fd is
     closed the OS can hand the number to a new connection, so stop pointing
-    at it: from waiting tasks, and from workers running this producer's task
+    at it: from waiting tasks, and from tasks that workers are running
     */
     if (conn->type != CONN_CLI) {
         int fd = conn->fd;
         queue_for_each(&quicx->queue, forget_producer, &fd);
         for (Worker* w = quicx->pool.busy_head; w; w = w->next)
-            if (w->current_fd == fd) w->current_fd = -1;
+            if (w->task && w->task->producer_fd == fd) w->task->producer_fd = -1;
     }
 
-    if (conn->type == CONN_WORKER && conn->as.worker.worker) {
-        worker_remove(&quicx->pool, &quicx->ctrl, conn->as.worker.worker);
+    if (conn->as.worker.worker) {
+        Task* t = worker_remove(&quicx->pool, &quicx->ctrl, conn->as.worker.worker);
         conn->as.worker.worker = NULL;
+        if (t) {
+            return_task(quicx, t);
+            try_dispatch(quicx);
+        }
     }
 }

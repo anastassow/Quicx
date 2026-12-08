@@ -15,6 +15,9 @@ tests
               every task (the control pool), for payloads of N bytes
   stale       DONE from a connection that never sent READY must not crash
   double-ready READY twice on one connection is still one worker
+  worker-lost a worker that disconnects mid-task gives the task back;
+              after four lost workers the producer gets FAILED "worker lost"
+  done-check  a worker can answer only the task it holds
   non-reader  a producer that never reads its replies is disconnected
 """
 import random
@@ -202,6 +205,13 @@ def stats():
         c.close()
 
 
+def recv_or_none(c, timeout):
+    try:
+        return c.recv(timeout)
+    except (socket.timeout, TimeoutError):
+        return None
+
+
 def t_double_ready():
     """READY twice on one connection is still one worker"""
     d = fresh()
@@ -216,6 +226,75 @@ def t_double_ready():
         time.sleep(0.2)
         idle, busy, _ = stats()
         report("double-ready/none-left-after-close", (idle, busy) == (0, 0), f"idle/busy {idle}/{busy}")
+    finally:
+        d.stop()
+
+
+def t_worker_lost():
+    """a worker that disconnects mid-task gives the task back"""
+    d = fresh()
+    try:
+        p = Conn(PORT)
+        p.send(SUBMIT, submit_body(b"job", b"payload-1"))
+        t, body = p.recv()
+        task_id = body[:4]
+
+        w1 = Conn(PORT)
+        w1.send(READY)
+        t1 = w1.recv()
+        w1.close()                               # dies before DONE
+
+        w2 = Conn(PORT)
+        w2.send(READY)
+        t2 = recv_or_none(w2, 3)
+        same = t2 is not None and t2[0] == TASK and t2[1][:4] == task_id and t2[1].endswith(b"payload-1")
+        report("worker-lost/task-goes-to-next-worker", t1[0] == TASK and same,
+               "same task id and payload" if same else f"second worker got {t2}")
+        w2.send(DONE, task_id)
+        r = recv_or_none(p, 3)
+        report("worker-lost/producer-gets-done", r is not None and r == (DONE, task_id), f"{r}")
+        w2.close()
+        time.sleep(0.1)
+
+        # a task that loses every worker it is given is failed, not kept for ever
+        p.send(SUBMIT, submit_body(b"poison", b""))
+        t, body = p.recv()
+        poison = body[:4]
+        taken = 0
+        for _ in range(4):
+            w = Conn(PORT)
+            w.send(READY)
+            got = recv_or_none(w, 3)
+            if got and got[0] == TASK and got[1][:4] == poison:
+                taken += 1
+            w.close()
+            time.sleep(0.1)
+        r = recv_or_none(p, 3)
+        ok = r is not None and r[0] == FAILED and r[1][:4] == poison and r[1][4:] == b"worker lost"
+        report("worker-lost/failed-after-four-workers", taken == 4 and ok and stats()[2] == 0,
+               f"given to {taken} workers, producer got {r}")
+    finally:
+        d.stop()
+
+
+def t_done_check():
+    """a worker can answer only the task it holds"""
+    d = fresh()
+    try:
+        w = Conn(PORT)
+        w.send(READY)
+        time.sleep(0.05)
+        p = Conn(PORT)
+        p.send(SUBMIT, submit_body(b"t", b"x"))
+        p.recv()
+        t, body = w.recv()
+        task_id = struct.unpack(">I", body[:4])[0]
+        w.send(DONE, struct.pack(">I", task_id + 1000))
+        e = w.recv()
+        report("done-check/wrong-id-refused", e[0] == ERROR and e[1][:1] == bytes([ERR_INVALID_MSG]), f"{e}")
+        w.send(DONE, struct.pack(">I", task_id))
+        r = recv_or_none(p, 3)
+        report("done-check/right-id-accepted", r == (DONE, struct.pack(">I", task_id)), f"{r}")
     finally:
         d.stop()
 
@@ -260,5 +339,7 @@ if __name__ == "__main__":
         t_refusal_liveness(size)
     t_stale()
     t_double_ready()
+    t_worker_lost()
+    t_done_check()
     t_non_reader()
     print(f"SUMMARY passed={sum(results)} failed={len(results) - sum(results)}", flush=True)

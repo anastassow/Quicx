@@ -48,6 +48,18 @@ void queue_push(Queue* q, Task* t) {
     list_push(q, t);
 }
 
+void queue_push_front(Queue* q, Task* t) {
+    uint8_t l = t->level < QUEUE_LEVELS ? t->level : QUEUE_LEVEL_DEFAULT;
+    t->level = l;
+    t->next  = q->head[l];
+
+    q->head[l] = t;
+    if (!q->tail[l]) q->tail[l] = t;
+
+    q->nonempty |= (uint16_t)(1u << l);
+    q->count++;
+}
+
 Task* queue_pop(Queue* q) {
     int l = highest_level(q->nonempty);
     if (l < 0) return NULL;

@@ -53,10 +53,9 @@ Worker* worker_add(WorkerPool* pool, Apool* mem, int fd) {
 
     w->fd      = fd;
     w->id      = pool->next_id++;
-    w->is_idle = 1;
+    w->task    = NULL;
     w->next    = NULL;
     w->prev    = NULL;
-    w->current_fd = -1;
 
     list_push(&pool->idle_head, &pool->idle_tail, &pool->idle_count, w);
 
@@ -67,25 +66,29 @@ Worker* worker_get_idle(WorkerPool* pool) {
     return list_pop(&pool->idle_head, &pool->idle_tail, &pool->idle_count);
 }
 
-void worker_set_busy(WorkerPool* pool, Worker* w) {
-    w->is_idle = 0;
+void worker_set_busy(WorkerPool* pool, Worker* w, struct Task* t) {
+    w->task = t;
     list_push(&pool->busy_head, &pool->busy_tail, &pool->busy_count, w);
 }
 
-void worker_set_idle(WorkerPool* pool, Worker* w) {
+struct Task* worker_set_idle(WorkerPool* pool, Worker* w) {
+    struct Task* t = w->task;
     list_remove(&pool->busy_head, &pool->busy_tail, &pool->busy_count, w);
-    w->is_idle = 1;
+    w->task = NULL;
     list_push(&pool->idle_head, &pool->idle_tail, &pool->idle_count, w);
+    return t;
 }
 
-void worker_remove(WorkerPool* pool, Apool* mem, Worker* w) {
-    if (w->is_idle) {
-        list_remove(&pool->idle_head, &pool->idle_tail, &pool->idle_count, w);
-    } else {
+struct Task* worker_remove(WorkerPool* pool, Apool* mem, Worker* w) {
+    struct Task* t = w->task;
+    if (t) {
         list_remove(&pool->busy_head, &pool->busy_tail, &pool->busy_count, w);
+    } else {
+        list_remove(&pool->idle_head, &pool->idle_tail, &pool->idle_count, w);
     }
 
     apool_free(mem, w);
+    return t;
 }
 
 void worker_return_idle(WorkerPool* pool, Worker* w) {
