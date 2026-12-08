@@ -4,6 +4,10 @@
 mujoco/runs/**/*.mp4
 mujoco/runs/**/*.npz
 mujoco/runs/**/*.png
+board/rover
+board/runs/**/*.mp4
+board/runs/**/*.png
+board/runs/**/*.log
 pool/footage/
 pool/film/renders/
 pool/film/assets/footage/

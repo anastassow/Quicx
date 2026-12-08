@@ -1,0 +1,17 @@
+{
+  "quicx": "/private/tmp/claude-501/s/897661227102/scratchpad/quicxd-main",
+  "admission": "value",
+  "seconds": 120.0,
+  "sick_plants": 21,
+  "sick_plants_found": 7,
+  "false_hits": 0,
+  "frames": {"sent": 7203, "analysed": 4805, "evicted": 939, "refused": 1458,
+    "by_level": {"3": {"sent": 601, "analysed": 350, "evicted": 251, "refused": 0}, "8": {"sent": 4713, "analysed": 2566, "evicted": 688, "refused": 1458}, "12": {"sent": 1889, "analysed": 1889, "evicted": 0, "refused": 0}}},
+  "frames_showing_a_sick_plant": {"sent": 2340, "analysed": 2109, "evicted": 61, "refused": 170},
+  "detector_crash": {"at": 12.03, "task": 706, "given_again": false, "analysed_by_detector": -1, "frames_given_twice": 0},
+  "commands": {"sent": 5993, "applied": 5993, "latency_ms": {"p50": 0.067, "p99": 0.241, "max": 2767.365}, "watchdog_stops": 42},
+  "radio_frames_delivered": 43,
+  "sick": [3, 4, 10, 11, 12, 27, 28, 57, 58, 59, 68, 69, 70, 73, 89, 113, 114, 115, 116, 117, 118],
+  "found_at": {"3": 36.29, "4": 41.99, "10": 89.42, "11": 95.09, "12": 103.39, "27": 56.07, "28": 64.40},
+  "memory": {"camera_budget": 278400, "camera_peak_used": 262144, "control_budget": 212864, "control_peak_used": 16384}
+}

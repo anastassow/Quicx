@@ -6,21 +6,27 @@
 #include <poll.h>
 #include <arpa/inet.h>
 #include <sys/uio.h>
+#include <sys/socket.h>
 
 /*
-Client sockets are non-blocking, and a frame can arrive split across
-TCP segments (pipelined submits, a real network, Docker's proxy). A read
-or write that would block is not an error: wait for the socket, up to
-PROTOCOL_IO_TIMEOUT_MS, for the rest of a frame the peer has started.
-Before this, EAGAIN in the middle of a frame closed the connection.
+Function that waits up to timeout_ms for a non-blocking socket to be ready.
+A frame can arrive split across TCP segments, so a read or write that would
+block is not an error. Returns 0 when ready, -1 on timeout or failure.
 */
-static int wait_for(int fd, short events) {
+static int wait_for(int fd, short events, int timeout_ms) {
     struct pollfd p = { .fd = fd, .events = events, .revents = 0 };
     int r;
     do {
-        r = poll(&p, 1, PROTOCOL_IO_TIMEOUT_MS);
+        r = poll(&p, 1, timeout_ms);
     } while (r < 0 && errno == EINTR);
-    return r > 0 ? 0 : -1;   /* -1: timed out or failed */
+    return r > 0 ? 0 : -1;
+}
+
+/* how long a send may wait for a peer to make room, in ms */
+static int send_wait_ms = PROTOCOL_IO_TIMEOUT_MS;
+
+void protocol_set_send_wait(int ms) {
+    send_wait_ms = ms < 0 ? 0 : ms;
 }
 
 int protocol_read_exact(int fd, void* buf, int n) {
@@ -33,7 +39,7 @@ int protocol_read_exact(int fd, void* buf, int n) {
         if (r < 0) {
             if (errno == EINTR) continue;
             if (errno == EAGAIN || errno == EWOULDBLOCK) {
-                if (wait_for(fd, POLLIN) < 0) return -1;
+                if (wait_for(fd, POLLIN, PROTOCOL_IO_TIMEOUT_MS) < 0) return -1;
                 continue;
             }
             return -1;
@@ -48,6 +54,16 @@ most body parts any sender passes — submit and task send 3
 (prefix/meta, type, payload). the header takes one more iovec slot.
 */
 #define SEND_MAX_PARTS 3
+
+/*
+Function for a frame that could not be written whole. The peer may have half
+of it, so the socket is shut down and the connection closes the normal way.
+Always returns -1.
+*/
+static int send_failed(int fd) {
+    shutdown(fd, SHUT_RDWR);
+    return -1;
+}
 
 /*
 Helper for the send functions. Uses iovec in order to
@@ -81,12 +97,12 @@ static int send_frame_v(int fd, MessageType type, const struct iovec* parts, int
         if (n < 0) {
             if (errno == EINTR) continue;
             if (errno == EAGAIN || errno == EWOULDBLOCK) {
-                if (wait_for(fd, POLLOUT) < 0) return -1;
+                if (wait_for(fd, POLLOUT, send_wait_ms) < 0) return send_failed(fd);
                 continue;
             }
-            return -1;
+            return send_failed(fd);
         }
-        if (n == 0) return -1;
+        if (n == 0) return send_failed(fd);
         sent += n;
 
         if (sent < expected) {

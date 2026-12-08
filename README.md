@@ -7,7 +7,7 @@
 
 Quicx is a task queue for devices and servers with little memory. Producers send it tasks over TCP, workers take them one at a time, and the producer hears back when a task is done. It is given one memory budget when it starts and never goes past it. When the budget is full, it keeps the most valuable work: a new task can push out a waiting task of lower value, but only when Quicx's own allocator proves that the freed memory will hold the new task. As far as I could find, no other task queue does this.
 
-Because every task takes a known amount of memory, the capacity of a budget can be worked out before the device leaves the desk. Each daemon is a single thread with nothing shared, so one daemon per core gives isolation and adds throughput: two daemons on two cores did 1.92 times the work of one. The whole program is 36 KB on a Raspberry Pi, with no dependencies.
+Because every task takes a known amount of memory, the capacity of a budget can be worked out before the device leaves the desk. Each daemon is a single thread with nothing shared, so one daemon per core gives isolation and adds throughput: two daemons on two cores did 1.92 times the work of one. The whole program is 35 KB on Linux arm64, with no dependencies.
 
 Website: [quicx.dev](https://quicx.dev). Documentation: [quicx.dev/docs](https://quicx.dev/docs). Every number on this page comes from a script in this repository; [`docs/README.md`](docs/README.md) lists which one.
 
@@ -43,7 +43,7 @@ Website: [quicx.dev](https://quicx.dev). Documentation: [quicx.dev/docs](https:/
 | Two daemons on two cores do 1.92 times the work of one | 35,000 tasks/s against 18,200 for one daemon, each daemon pinned to its own core (Intel i3-2100, Linux) |
 | Each part of a device gets its own resources | a daemon per part, each with its own memory budget, core and port: while the camera's daemon was flooded and full, commands to the daemon next to it took 0.13 ms (median), no longer than before, and its memory did not move; filling one of ten daemons left the other nine untouched |
 | Bigger tasks when needed | `make MAX_PAYLOAD=8192` builds a daemon for 8 KiB tasks; 1,002 tasks of 8,000 B fit in 8 MiB, exactly what the formula gives |
-| Small and fast | 36 KB on Linux arm64 (a Raspberry Pi), no dependencies; 81,900 tasks/s and a 49 µs median on an Apple M4 Pro |
+| Small and fast | 35 KB on Linux arm64, no dependencies; 81,900 tasks/s and a 49 µs median on an Apple M4 Pro |
 
 ## Install and run
 
@@ -64,7 +64,7 @@ The command line is the whole interface for running Quicx: `quicx start`, `stop`
 
 ```
 
-  quicx v2.1.0  ·  pid 88813  ·  up 0h 0m 01s
+  quicx v2.2.0  ·  pid 88813  ·  up 0h 0m 01s
 
   tasks     submitted       1,500
             completed           0   ░░░░░░░░░░░░░░░░░░░░     0.0%
@@ -233,15 +233,15 @@ On microcontrollers, a real-time OS such as FreeRTOS or Zephyr gives a task queu
 The orange path in the diagram, in order:
 
 1. A producer sends SUBMIT (or SUBMIT_VALUED with a level) with a task type and up to 1,024 bytes of payload.
-2. The server takes one block from the task pool (a 64-byte record with room for the payload behind it) and reads the payload straight into it. If there is no room, admission tries to evict a lower-level task with proven room; if it can't, the producer gets `ERROR 0x01` and its connection keeps working.
+2. The server reads a frame as far as it has arrived and never waits for the rest: each connection remembers how far its frame has got, and the loop goes on with the other clients until more bytes come. So a slow or broken link never holds up anyone else. As soon as a task's level and type are in, the server takes one block from the task pool (a 64-byte record with room for the payload behind it) and reads the payload straight into it. If there is no room, admission tries to evict a lower-level task with proven room; if it can't, the producer gets `ERROR 0x01`, the rest of that payload is dropped as it arrives, and the connection keeps working.
 3. The daemon appends the task to the queue of its level and replies OK with the task's id.
 4. As soon as a worker has sent READY, the dispatcher takes the oldest task of the highest level.
 5. The task goes to that worker as TASK.
-6. Its block is freed right away, which is why delivery is at-most-once. When the worker answers DONE or FAILED, the daemon passes the answer on to the producer.
+6. The worker holds the task until it answers DONE or FAILED for that task's id; the daemon passes the answer on to the producer and only then frees the block. If the worker disconnects first, the task goes back to the front of its level and runs on the next worker, so delivery is at-least-once. A task that has lost four workers is given up, and its producer gets `FAILED` with the reason `worker lost`.
 
 Connections and workers live in a separate control pool of 3 pages. A queue full of tasks can't touch that memory, so a worker can always connect and start draining it.
 
-The daemon is about 3,200 lines of C in `src/` (2,183 without blank lines and comments), one folder per part, with every header next to its `.c` file:
+The daemon is about 3,400 lines of C in `src/` (2,313 without blank lines and comments), one folder per part, with every header next to its `.c` file:
 
 - `src/net/`: `event_loop.c` waits on every socket with kqueue or epoll, in one thread; `server.c` accepts connections, checks frames and allocates each task's block
 - `src/qxp/`: `protocol.c` reads and writes QXP frames
@@ -325,7 +325,7 @@ Physical memory of the whole process during one burst, in KB, median of 3 (macOS
 
 In a 64 MB Docker container flooded with 40,000 tasks a second, Quicx with its default 8 MiB answered `ERROR 0x01` once full and never went past 11.7 MiB; Redis with its defaults has no limit and was killed by the kernel at 14.7 s with its whole queue. With the same limit Redis holds more tasks (a 100-byte item costs it about 103 bytes, a Quicx task 176), but its limit counts data only and the process went past it ([details](docs/report/scripts/redis/README.md)).
 
-Tests: 155 unit checks (`test_apool` 50, `test_config` 45, `test_wire` 34, `test_admission` 26) and 27 end-to-end checks against the running daemon, on macOS arm64 and Linux x86-64. Real runs found bugs the unit tests did not, and all are fixed: a frame split across two TCP reads closed the connection (now covered by `test_wire`); a queue filled with 16-byte tasks before any worker connected left no memory for workers to register (covered by the end-to-end checks); two daemons on one machine shared one CLI socket. Reading the code found a fourth: results for a producer that had disconnected could reach the next connection that reused its descriptor.
+Tests: 155 unit checks (`test_apool` 50, `test_config` 45, `test_wire` 34, `test_admission` 26), 42 end-to-end checks against the running daemon and 26 checks of the C client, on macOS arm64 and Linux x86-64 and aarch64. Real runs found bugs the unit tests did not, and all are fixed: a frame split across two TCP reads closed the connection (now covered by `test_wire`); a queue filled with 16-byte tasks before any worker connected left no memory for workers to register (covered by the end-to-end checks); two daemons on one machine shared one CLI socket. Reading the code found a fourth: results for a producer that had disconnected could reach the next connection that reused its descriptor. Probing the protocol found three more, now covered by the end-to-end checks: a client sending one frame a byte at a time held up every other client (7.74 s for a HEARTBEAT), a worker that died mid-task lost its task without its producer ever hearing, and READY sent twice left a worker behind that took the next task to a closed socket.
 
 ## Research: learning what a task is worth
 
@@ -343,6 +343,37 @@ The next improvement of eviction is machine learning: Quicx learning what a task
 (Share of the valuable tasks that got done under overload.) Learning helps where value has a visible cause: who sent the task, its type, a streak of results. It needs exploration: learning without it did worse than not learning, because a sender that looks worthless gets evicted and never sends back a result that would correct the estimate. Learning the value and leaving the order to the rule beat reinforcement learning of the level itself (51.6 % on the robot). The best strategy keeps a few numbers per sender and does a few multiplications per task. The plan is `admission = learned` in the daemon, with a one-byte score in DONE, measured on the real daemon the way value-aware admission was.
 
 ## Using it from code
+
+### From C: libquicx
+
+`src/client/quicx_client.h` and `quicx_client.c` are the C client: two files, POSIX sockets only, no `malloc` (the `quicx_client` struct is yours, on the stack or in a static), so it builds the same for a small Linux board as for a server. `make libquicx` builds `build/libquicx.a`, or copy the two files into your project.
+
+```c
+#include "client/quicx_client.h"
+
+/* producer */
+quicx_client c;
+quicx_connect(&c, "127.0.0.1", QUICX_DEFAULT_PORT);
+uint32_t id;
+int rc = quicx_submit(&c, 12, "frame", data, len, &id);   /* level 0-15 */
+if (rc == QUICX_ERR_FULL) { /* the budget is full and nothing less valuable could go */ }
+quicx_result r;
+while (quicx_next_result(&c, &r, 0) == QUICX_OK)          /* 0: don't wait */
+    printf("task %u %s %s\n", r.task_id, r.done ? "DONE" : "FAILED", r.reason);
+
+/* worker, on its own connection */
+quicx_client w;
+quicx_connect(&w, "127.0.0.1", QUICX_DEFAULT_PORT);
+quicx_task t;
+while (quicx_next_task(&w, &t, -1) == QUICX_OK) {          /* -1: wait for ever */
+    /* t.type, t.payload, t.payload_len */
+    quicx_done(&w, t.id);                                    /* or quicx_failed(&w, t.id, "why") */
+}
+```
+
+Every call returns `QUICX_OK` or a negative code (`QUICX_ERR_FULL`, `QUICX_ERR_TIMEOUT`, `QUICX_ERR_IO` ...; `quicx_strerror` names them). A timeout leaves the connection usable, and a frame cut by one is finished by the next call. `quicx_ping` and `quicx_get_stats` check on the daemon. `examples/c/` has a producer and a worker (`make examples`), `tests/client/test_client.c` has 26 checks against a real daemon (`make client-check`), and `demo/board/` is a whole robot program built on it.
+
+### From Java
 
 With the Java client, `dev.quicx:quicx-client` ([source](https://github.com/Quicx-Engine/Quicx-Java), Maven Central):
 
@@ -386,9 +417,9 @@ if msg_type == 0x02:
 | `ERROR` 0x03 | daemon | refused: 0x01 queue full, 0x02 invalid message, 0x03 payload too big, 0x04 unknown type, 0x05 wrong version |
 | `READY` 0x04 | worker | ready for a task |
 | `TASK` 0x07 | daemon | a task for that worker |
-| `DONE` 0x05, `FAILED` 0x06 | worker, daemon | the result, forwarded to the producer; FAILED `evicted` when admission made room |
+| `DONE` 0x05, `FAILED` 0x06 | worker, daemon | the result, forwarded to the producer; only for the task the worker holds. FAILED `evicted` when admission made room, `worker lost` after four workers disconnected holding the task |
 | `HEARTBEAT` 0x09, `PONG` 0x0A | client, daemon | keep-alive |
-| `STATS` 0x0B, 0x0C | CLI | statistics, over a unix socket |
+| `STATS` 0x0B, 0x0C | CLI, client | statistics, over the CLI's unix socket or TCP |
 
 The layout of every body is in the [QXP documentation](https://quicx.dev/docs/binary-protocol).
 
@@ -433,14 +464,13 @@ One daemon uses one core, also by design; for more, run one daemon per core.
 
 These keep Quicx from some jobs today. Each can be added without giving up the memory budget, and I am working on them:
 
-- Delivery that survives a worker crash. A task's memory is freed as it is sent to a worker, so a worker that dies mid-task loses it (at-most-once). The change: keep the task's block until the worker answers DONE or FAILED, and give the task to another worker if the first one disconnects (at-least-once). The block stays inside the budget, so the capacity is still known in advance.
 - Keeping the queue over a restart. Nothing is persisted, so a restart or a crashed daemon empties the queue. The change: an optional journal on disk that the daemon replays when it starts, for the queues that need it.
-- Retries and delayed tasks. The change: a task that FAILED goes back into the queue a set number of times, and a task can carry the time it should run. The 64-byte task record already has a `retries_left` field for this.
+- Retries and delayed tasks. A task whose worker disconnects is given again, but one a worker answers FAILED is not. The change: a task that FAILED goes back into the queue a set number of times, and a task can carry the time it should run.
 - Access control. The daemon listens on every interface with no authentication and no encryption. The change: a `bind` setting, so it can listen on the machine only, and a shared key that a client sends when it connects. Until then, keep the port on the machine or on a private network behind a firewall.
 - Windows. Quicx builds for Linux and macOS: it waits on sockets with epoll or kqueue and maps its budget with `mmap`. A Windows build needs the same from Windows (I/O completion ports and `VirtualAlloc`).
 - Values for tasks sent without one. They all get level 8 today. The change: `admission = learned`, where the daemon learns a level from the workers' results ([research](#research-learning-what-a-task-is-worth)).
 
-Until the first two are in, use a broker with at-least-once delivery that writes to disk for work that must never be lost, such as a payment, an order or an email that has to go out: RabbitMQ with durable queues, Redis Streams or beanstalkd.
+Until the journal is in, use a broker that writes to disk for work that must survive a restart, such as a payment, an order or an email that has to go out: RabbitMQ with durable queues, Redis Streams or beanstalkd.
 
 ## Building and tests
 
@@ -449,7 +479,9 @@ A C17 compiler and `make` are enough.
 ```sh
 make            # the daemon and the unit tests
 make test       # test_apool (50 checks), test_config (45), test_wire (34), test_admission (26)
-make e2e        # 27 end-to-end checks against ./quicxd, needs python3
+make e2e        # 42 end-to-end checks against ./quicxd, needs python3
+make client-check  # libquicx, the C client: 26 checks against ./quicxd
+make examples   # the C producer and worker in examples/c
 make bench      # bench_apool and bench_purge
 make check-big  # a daemon for 8 KiB payloads, checked against the capacity formula
 ```
@@ -465,6 +497,9 @@ src/                         the daemon, one folder per part; each header next t
   alloc/                       apool, the allocator that keeps the memory budget
   config/                      quicx.conf parser and the allocator settings
   cli/                         the command line
+  client/                      libquicx, the C client (not part of the daemon)
+examples/c/                  a producer and a worker in C (make examples)
+tests/client/                libquicx's checks against a running daemon (make client-check)
 tests/unit/                  C unit tests (make test)
 tests/e2e/                   end-to-end checks against a running daemon (make e2e, make check-big);
                              qwire.py is the Python QXP client they use
@@ -479,6 +514,7 @@ docs/research/learned-value/ simulation of learned task values
 docs/assets/                 images used in this README
 demo/mujoco/                 three robots in MuJoCo, Quicx against RabbitMQ, and a burst of 200,000 tasks
 demo/pool/                   the pool tests, the isolation test and the MuJoCo rack that draws them
+demo/board/                  a rover's software in C on libquicx, with MuJoCo as its hardware
 releases/vX.Y.Z/             make release output (not committed); published to Quicx-Engine/Quicx-Releases with SHA256SUMS
 quicx.conf                   every setting, with its default value
 CHANGELOG.md                 what changed between releases

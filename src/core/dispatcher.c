@@ -3,6 +3,10 @@
 #include <unistd.h>
 #include "qxp/protocol.h"
 
+/*
+Function that gives waiting tasks to idle workers, the most valuable first.
+The worker keeps the task's block until it answers DONE or FAILED.
+*/
 void try_dispatch(Quicx* quicx) {
     while (1) {
         Worker* w = worker_get_idle(&quicx->pool);
@@ -15,13 +19,10 @@ void try_dispatch(Quicx* quicx) {
             return;
         }
 
-        worker_set_busy(&quicx->pool, w);
-
-        w->current_fd = t->producer_fd;
+        t->status = TASK_IN_PROGRESS;
+        worker_set_busy(&quicx->pool, w, t);
 
         protocol_send_task(w->fd, t->id, t->type, t->payload, t->payload_len);
-
-        apool_free(&quicx->mem, t);   /* the payload lives in the same block */
     }
 
 }

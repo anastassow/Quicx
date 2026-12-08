@@ -9,18 +9,21 @@
     of one worker is as stated in the static assert.
 */
 
-/* Structure for the workers. */
+struct Task;
+
+/*
+Structure for the workers.
+A busy worker holds the task it runs until it answers DONE or FAILED.
+*/
 typedef struct Worker {
     struct Worker*  next;       /* next worker */
     struct Worker*  prev;       /* previous worker */
+    struct Task*    task;       /* the task it runs, NULL when idle */
     int             fd;         /* worker fd */
     uint32_t        id;         /* worker id */
-    int             current_fd; /* fd of the producer */
-    uint8_t         is_idle;    /* is the woorker idle */
-    uint8_t         _pad[3];
 } Worker;
 
-_Static_assert(sizeof(Worker) == 32, "Task must be 32 bytes");
+_Static_assert(sizeof(Worker) == 32, "Worker must be 32 bytes");
 
 /* Structure for the worker pool. */
 typedef struct {
@@ -44,14 +47,14 @@ Worker* worker_add(WorkerPool* pool, Apool* mem, int fd);
 /* Function to het a idle worker */
 Worker* worker_get_idle(WorkerPool* pool);
 
-/* Function to set a worker idle */
-void    worker_set_idle(WorkerPool* pool, Worker* w);
+/* Function to set a busy worker idle; returns the task it held */
+struct Task* worker_set_idle(WorkerPool* pool, Worker* w);
 
-/* Function to set the worker busy */
-void    worker_set_busy(WorkerPool* pool, Worker* w);
+/* Function to set the worker busy with task t (w comes from worker_get_idle) */
+void    worker_set_busy(WorkerPool* pool, Worker* w, struct Task* t);
 
-/* Function to remoove a worker */
-void    worker_remove(WorkerPool* pool, Apool* mem, Worker* w);
+/* Function to remoove a worker; returns the task it held, NULL if idle */
+struct Task* worker_remove(WorkerPool* pool, Apool* mem, Worker* w);
 
 /* Function to return a worker to idle */
 void    worker_return_idle(WorkerPool* pool, Worker* w);

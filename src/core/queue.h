@@ -29,7 +29,7 @@ typedef struct Task {
     struct Task*    next;           /* next task in the queue */
     uint32_t        id;             /* id of the current task in the queue */
     uint8_t         status;         /* status of the task from the enum */
-    uint8_t         retries_left;   /* retries that had happened */
+    uint8_t         retries_left;   /* times it may go back to the queue when its worker is lost */
     uint8_t         level;          /* value level, 0..QUEUE_LEVELS-1 */
     uint8_t         _pad;
     uint32_t        payload_len;                /* len of the payload */
@@ -59,6 +59,9 @@ void queue_init(Queue* q);
 
 /* Function to push a task in the queue (into the list of t->level). */
 void queue_push(Queue* q, Task* t);
+
+/* Function to put a task back at the front of its level (its worker was lost). */
+void queue_push_front(Queue* q, Task* t);
 
 /* Function to pop a task from the queue: the oldest of the highest level. */
 Task* queue_pop(Queue* q);
