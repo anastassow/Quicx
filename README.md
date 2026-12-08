@@ -7,7 +7,7 @@
 
 Quicx is a task queue for devices and servers with little memory. Producers send it tasks over TCP, workers take them one at a time, and the producer hears back when a task is done. It is given one memory budget when it starts and never goes past it. When the budget is full, it keeps the most valuable work: a new task can push out a waiting task of lower value, but only when Quicx's own allocator proves that the freed memory will hold the new task. As far as I could find, no other task queue does this.
 
-Because every task takes a known amount of memory, the capacity of a budget can be worked out before the device leaves the desk. Each daemon is a single thread with nothing shared, so one daemon per core gives isolation and adds throughput: two daemons on two cores did 1.92 times the work of one. The whole program is 36 KB on a Raspberry Pi, with no dependencies.
+Because every task takes a known amount of memory, the capacity of a budget can be worked out before the device leaves the desk. Each daemon is a single thread with nothing shared, so one daemon per core gives isolation and adds throughput: two daemons on two cores did 1.92 times the work of one. The whole program is 35 KB on Linux arm64, with no dependencies.
 
 Website: [quicx.dev](https://quicx.dev). Documentation: [quicx.dev/docs](https://quicx.dev/docs). Every number on this page comes from a script in this repository; [`docs/README.md`](docs/README.md) lists which one.
 
@@ -43,7 +43,7 @@ Website: [quicx.dev](https://quicx.dev). Documentation: [quicx.dev/docs](https:/
 | Two daemons on two cores do 1.92 times the work of one | 35,000 tasks/s against 18,200 for one daemon, each daemon pinned to its own core (Intel i3-2100, Linux) |
 | Each part of a device gets its own resources | a daemon per part, each with its own memory budget, core and port: while the camera's daemon was flooded and full, commands to the daemon next to it took 0.13 ms (median), no longer than before, and its memory did not move; filling one of ten daemons left the other nine untouched |
 | Bigger tasks when needed | `make MAX_PAYLOAD=8192` builds a daemon for 8 KiB tasks; 1,002 tasks of 8,000 B fit in 8 MiB, exactly what the formula gives |
-| Small and fast | 36 KB on Linux arm64 (a Raspberry Pi), no dependencies; 81,900 tasks/s and a 49 µs median on an Apple M4 Pro |
+| Small and fast | 35 KB on Linux arm64, no dependencies; 81,900 tasks/s and a 49 µs median on an Apple M4 Pro |
 
 ## Install and run
 
@@ -64,7 +64,7 @@ The command line is the whole interface for running Quicx: `quicx start`, `stop`
 
 ```
 
-  quicx v2.1.0  ·  pid 88813  ·  up 0h 0m 01s
+  quicx v2.2.0  ·  pid 88813  ·  up 0h 0m 01s
 
   tasks     submitted       1,500
             completed           0   ░░░░░░░░░░░░░░░░░░░░     0.0%

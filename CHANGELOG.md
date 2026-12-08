@@ -1,8 +1,29 @@
 # Changelog
 
-## Unreleased
+## 2.2.0 (2026-12-09)
 
-- The source tree is organised by part: `src/net`, `src/qxp`, `src/core`, `src/alloc`, `src/config` and `src/cli`, with every header next to its `.c` file and included by its folder (`#include "alloc/apool.h"`, one `-Isrc`). Unit tests are in `tests/unit`, the end-to-end checks and `qwire.py` in `tests/e2e`, the allocator benchmarks and PMAD in `bench/`. The daemon still builds to `./quicxd`; test and benchmark binaries go to `build/`. `dispacher.c` and `try_dispach` are spelled `dispatcher.c` and `try_dispatch`. No behaviour changed: the same 155 unit and 27 end-to-end checks pass.
+A C client, delivery that survives a worker crash, and a daemon that never waits on one client. Release binaries: 35,184 bytes on Linux arm64 and 37,240 on Linux x86-64 (2.1.0: 36,616 and 37,664), 52,014 and 89,184 on macOS x86-64 and arm64 (2.1.0: 47,559 and 88,816). Each still needs only libc and pthreads.
+
+### New
+
+- libquicx, the C client: `src/client/quicx_client.h` and `quicx_client.c`, about 600 lines, POSIX sockets only and no `malloc` (the caller owns the `quicx_client`, on the stack or in a static), so it builds the same for a small Linux board as for a server. A producer calls `quicx_submit` with a level 0-15 and reads results with `quicx_next_result`; a worker calls `quicx_next_task`, then `quicx_done` or `quicx_failed`. `quicx_ping` and `quicx_get_stats` check on the daemon. Results that arrive while a submit waits for its OK are kept in 32 slots, and a frame cut off by a timeout is finished by the next call. `make libquicx` builds `build/libquicx.a`, `make client-check` runs 26 checks against a real daemon, `make examples` builds the producer and worker in `examples/c/`.
+- Delivery is at-least-once. A worker holds its task's block until it answers DONE or FAILED for that id; if it disconnects first, the task goes back to the front of its level for the next worker. After four lost workers the producer gets `FAILED` with the reason `worker lost` instead of waiting for ever. `Worker` is still 32 bytes (the task pointer replaced the producer fd and the idle flag), so the capacity numbers do not change.
+- `demo/board/`: a rover's software in C on libquicx, with MuJoCo as the hardware (physics, two driven wheels, two ray-cast cameras) and two daemons: one for camera frames (320 KiB) and one for drive commands (256 KiB). With `admission = value` it crossed the 35 m field in 70.6 s and found all 21 sick plants; one detector crashed holding a frame and the frame went to the other; the slowest drive command took 5.4 ms and the motor watchdog never fired. `demo/mujoco/` and `demo/pool/` hold the MuJoCo robots, the pool tests and the isolation test that the README links to.
+- Release builds include `SHA256SUMS`, published with the binaries.
+
+### Fixed
+
+- The daemon never waits on one client. It used to read a frame piece by piece and wait up to 1 s for each missing piece, inside the only event loop: a client that sent a frame slowly held up everyone (measured: 7.74 s for another client's HEARTBEAT). It now reads a frame as far as it has arrived and goes on with the other clients. Each connection keeps its half-read frame in a 96-byte slot of a fixed table, 1,024 slots and 96 KiB outside the memory budget; `Connection` stays 16 bytes, so the same 8 MiB still holds 46,593 tasks of 100 B. The payload is still read straight into the task's block, which is taken as soon as the level and type are in. A frame cut off by a disconnect is dropped with its block. Throughput on the closed-loop benchmark is unchanged: 77.6 to 78.4k tasks/s before and 74.4 to 79.6k after on the Mac, 12.0 to 12.8k before and 12.3 to 12.7k after on the Linux server (an Intel i3-2100).
+- Writes no longer wait either: a client that stops reading its replies is disconnected, and the others are not slowed down (worst HEARTBEAT 0.2 ms in the test).
+- `READY` twice on one connection is one worker. Before, the second Worker stayed behind when the connection closed and took the next task to a closed socket.
+- `DONE` and `FAILED` are accepted only for the task the worker holds; anything else gets `ERROR 0x02` and changes nothing.
+- The daemon ignores `SIGPIPE`, so a client that disconnects while the daemon writes to it cannot kill it.
+
+### Changed
+
+- At most `MAX_CONNECTIONS` (1024) connections at once, CLI included; one more is closed as it connects.
+- The source tree is organised by part: `src/net`, `src/qxp`, `src/core`, `src/alloc`, `src/config`, `src/cli` and now `src/client`, with every header next to its `.c` file and included by its folder (`#include "alloc/apool.h"`, one `-Isrc`). Unit tests are in `tests/unit`, the end-to-end checks and `qwire.py` in `tests/e2e`, the allocator benchmarks and PMAD in `bench/`. The daemon still builds to `./quicxd`; test and benchmark binaries go to `build/`. `dispacher.c` and `try_dispach` are spelled `dispatcher.c` and `try_dispatch`.
+- End-to-end checks: 42, up from 27 (slow sender, half frame then close, many frames in one write, many frames then the producer stops sending, READY twice, worker lost, DONE for another id, a producer that never reads). With the 155 unit checks and the 26 client checks they pass on macOS arm64 and on Linux x86-64 and aarch64.
 
 ## 2.1.0 (2026-11-10)
 
