@@ -15,6 +15,7 @@
 #include <netinet/tcp.h>
 #include <sys/socket.h>
 #include <sys/un.h>
+#include <signal.h>
 
 
 /* functions for the sockets */
@@ -289,6 +290,12 @@ static void handle_new_unix_connection(int loop_fd, int unix_fd, Quicx* quicx) {
 }
 
 int server_start(int port, Quicx* quicx) {
+
+    /* a peer that disconnects while we write to it is EPIPE, not a signal that kills the daemon */
+    signal(SIGPIPE, SIG_IGN);
+
+    /* never wait on a peer that is not reading: its connection is closed instead */
+    protocol_set_send_wait(0);
 
     /* the CLI socket belongs to this port, so daemons on other ports keep theirs */
     char cli_sock[108], pid_unused[108];

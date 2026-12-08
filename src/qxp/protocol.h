@@ -133,6 +133,13 @@ returns n on success, 0 on disconnect, -1 on error
 */
 int protocol_read_exact(int fd, void* buf, int n);
 
+/*
+Function to set how long a send may wait for a peer to make room, in ms
+(PROTOCOL_IO_TIMEOUT_MS by default). The daemon sets 0, so a peer that
+stops reading is closed instead of waited for.
+*/
+void protocol_set_send_wait(int ms);
+
 /* Functions to send different messages through the protocol */
 int protocol_send_submit(int fd, const char* type, const uint8_t* payload, uint32_t payload_len);
 int protocol_send_ok(int fd, uint32_t task_id);

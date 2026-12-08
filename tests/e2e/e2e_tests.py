@@ -14,8 +14,10 @@ tests
   liveness-N  after the queue is full, a NEW worker can still connect and drain
               every task (the control pool), for payloads of N bytes
   stale       DONE from a connection that never sent READY must not crash
+  non-reader  a producer that never reads its replies is disconnected
 """
 import random
+import socket
 import struct
 import sys
 import threading
@@ -188,6 +190,38 @@ def t_stale():
         d.stop()
 
 
+def t_non_reader():
+    """a producer that never reads its replies is disconnected, not waited for"""
+    d = fresh()
+    try:
+        b = Conn(PORT)
+        x = Conn.__new__(Conn)
+        x.buf = b""
+        x.s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        # a small receive buffer, set before connecting: only then is the TCP
+        # window small (set after, macOS keeps queuing the unread replies)
+        x.s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+        x.s.settimeout(5.0)
+        x.s.connect(("127.0.0.1", PORT))
+        burst = frame(SUBMIT, submit_body(b"t", b"z" * 8)) * 500
+        worst = 0.0
+        closed = False
+        t0 = time.time()
+        while time.time() - t0 < 15 and not closed:
+            try:
+                x.s.sendall(burst)
+            except OSError:
+                closed = True
+            h0 = time.time()
+            b.send(HEARTBEAT)
+            b.recv(10)
+            worst = max(worst, time.time() - h0)
+        report("non-reader/disconnected", closed, f"after {time.time() - t0:.1f} s")
+        report("non-reader/others-not-delayed", worst < 0.2 and d.alive(), f"worst heartbeat {worst * 1000:.1f} ms")
+    finally:
+        d.stop()
+
+
 if __name__ == "__main__":
     print(f"daemon {DAEMON} port {PORT}", flush=True)
     t_roundtrip()
@@ -195,4 +229,5 @@ if __name__ == "__main__":
     for size in (16, 32, 100, 900):
         t_refusal_liveness(size)
     t_stale()
+    t_non_reader()
     print(f"SUMMARY passed={sum(results)} failed={len(results) - sum(results)}", flush=True)
